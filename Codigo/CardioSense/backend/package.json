@@ -1,0 +1,20 @@
+{
+  "name": "cardiosense-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "check": "node --check src/server.js",
+    "test:mqtt": "node scripts/publish-test.js"
+  },
+  "dependencies": {
+    "@influxdata/influxdb-client": "^1.35.0",
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "mqtt": "^5.10.4",
+    "pg": "^8.23.1",
+    "ws": "^8.18.1"
+  }
+}

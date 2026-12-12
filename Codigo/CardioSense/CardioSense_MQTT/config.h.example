@@ -1,0 +1,21 @@
+#pragma once
+
+#define WIFI_SSID "SUA_REDE_WIFI"
+#define WIFI_PASSWORD "SUA_SENHA_WIFI"
+
+#define DEVICE_ID "cardiosense-esp32-01"
+
+// Copie o host completo exibido no EMQX Cloud, sem mqtts:// e sem usar IP.
+// O nome completo e necessario para o SNI/TLS do plano Serverless.
+#define MQTT_HOST "SEU_DEPLOYMENT.emqxsl.com"
+#define MQTT_PORT 8883
+#define MQTT_USER "USUARIO_DO_DEVICE"
+#define MQTT_PASSWORD "SENHA_DO_DEVICE"
+
+// Baixe e cole aqui a CA PEM exibida em EMQX Cloud > Deployment Overview.
+// Nunca substitua isso por tlsClient.setInsecure() no projeto final.
+static const char MQTT_ROOT_CA[] PROGMEM = R"EOF(
+-----BEGIN CERTIFICATE-----
+COLE_A_CA_RAIZ_AQUI
+-----END CERTIFICATE-----
+)EOF";

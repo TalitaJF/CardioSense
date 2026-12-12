@@ -1,0 +1,13 @@
+amostra,classe_real,classe_prevista,distancia_vizinho_mais_proximo
+0,normal,normal,0.059130
+1,normal,normal,0.105940
+2,normal,normal,0.055810
+3,normal,normal,0.249922
+4,normal,normal,0.067570
+5,normal,normal,0.078616
+6,anormal,anormal,0.049283
+7,anormal,anormal,0.055998
+8,anormal,anormal,0.050109
+9,anormal,anormal,0.054257
+10,anormal,anormal,0.059772
+11,anormal,anormal,0.065875

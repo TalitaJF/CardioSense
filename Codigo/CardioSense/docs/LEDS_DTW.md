@@ -1,0 +1,7 @@
+# LEDs e resultado experimental do DTW
+
+Com a alimentação desligada, ligue cada GPIO a um resistor de 220 a 330 ohms e depois ao terminal positivo (perna longa) do LED. Ligue o terminal negativo (perna curta) ao GND do ESP32: GPIO 12 → resistor → LED verde → GND; GPIO 14 → resistor → LED vermelho → GND. Não ligue os LEDs diretamente ao GPIO sem resistor. O GPIO 12 participa da inicialização: caso a placa deixe de iniciar, desconecte o LED e use outro GPIO livre, alterando o código.
+
+Por padrão o backend não classifica sinais da entrada física nem aciona os LEDs. Somente em um ensaio com simulador de ECG conectado, defina localmente `CLASSIFY_SENSOR_SIMULATOR=true` e reinicie o backend; grave antes o firmware atualizado. Nesse modo de pesquisa, o resultado rotulado `normal` acende o verde por seis segundos e `anormal` acende o vermelho. Durante a coleta seguinte, os LEDs ficam apagados. Falhas, ausência de resultado e desconexão de eletrodos não devem ser interpretadas como normalidade. Resultados simulados do painel não comandam o dispositivo.
+
+O KNN-DTW foi treinado em dados MIT-BIH e não foi validado para o AD8232 ou janelas contínuas. O sistema não verifica adequadamente a qualidade do sinal e pode rotular sinal constante ou ruidoso. As cores indicam apenas saída experimental e não são diagnóstico nem sinal de segurança para uma pessoa. Teste usando um simulador de ECG; o protótipo não possui isolamento médico comprovado.

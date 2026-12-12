@@ -1,0 +1,10 @@
+**/config.h
+**/.env
+**/.env.postgres
+**/node_modules/
+*.log
+ml/data/
+ml/__pycache__/
+pacote_celular/
+publicacao_cardiosense/
+*.zip

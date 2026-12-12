@@ -1,0 +1,38 @@
+{
+  "dataset": "MIT-BIH Arrhythmia Database 1.0.0",
+  "source": "https://physionet.org/content/mitdb/1.0.0/",
+  "target_fs_hz": 250,
+  "window_seconds": 2,
+  "train_records": [
+    "100",
+    "101",
+    "106",
+    "109",
+    "200",
+    "207"
+  ],
+  "test_records": [
+    "103",
+    "119",
+    "203",
+    "208"
+  ],
+  "train_examples": 480,
+  "test_examples": 200,
+  "prototypes": 80,
+  "normal_symbols": [
+    "N"
+  ],
+  "abnormal_symbols": [
+    "A",
+    "E",
+    "F",
+    "J",
+    "L",
+    "R",
+    "S",
+    "V",
+    "a"
+  ],
+  "warning": "Uso educacional; nao validado para diagnostico."
+}

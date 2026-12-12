@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: cardiosense
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: MOCK_MODE
+        value: "false"
+      - key: MQTT_HOST
+        value: b1a6da89.ala.us-east-1.emqxsl.com
+      - key: MQTT_PORT
+        value: "8883"
+      - key: MQTT_USER
+        value: cardiosense-backend
+      - key: MQTT_PASSWORD
+        sync: false
+      - key: MQTT_TOPIC
+        value: cardiosense/v1/devices/+/ecg
+      - key: INFLUX_URL
+        sync: false
+      - key: INFLUX_TOKEN
+        sync: false
+      - key: INFLUX_ORG
+        sync: false
+      - key: INFLUX_BUCKET
+        value: cardiosense

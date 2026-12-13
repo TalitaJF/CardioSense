@@ -1,44 +1,212 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CardioSense — seu coração em foco</title><meta name="description" content="Painel educacional de monitoramento cardíaco CardioSense.">
-  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>CardioSense · Monitoramento de ECG</title>
+  <meta name="description" content="Painel acadêmico de monitoramento de ECG em tempo real do projeto CardioSense.">
+  <meta name="theme-color" content="#f6f3f1">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23b0143c'/%3E%3Cpath d='M16 25S6 19 6 12.2C6 7.4 12.3 6 16 10.8 19.7 6 26 7.4 26 12.2 26 19 16 25 16 25Z' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <!-- O cadastro é temporário: não constitui uma conta autenticada. -->
-  <section id="cadastro" class="onboarding">
-    <div class="onboarding-main">
-      <a href="#" class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M16 27S4 19.9 4 11.5C4 5 11.8 3 16 9.2 20.2 3 28 5 28 11.5 28 19.9 16 27 16 27Z" fill="currentColor"/><path d="M8 16h4l2-4 3 8 2-4h5" stroke="white" stroke-width="1.7" stroke-linejoin="round"/></svg></span><span>cardio<span class="brand-accent">sense</span><small>PROJETO ACADÊMICO</small></span></a>
-      <div class="onboarding-copy"><div class="eyebrow"><span></span> UM OLHAR MAIS PRÓXIMO</div><h1>Seu coração tem<br>uma história.<br><em>Vamos acompanhá-la.</em></h1></div>
-      <div class="onboarding-note"><span class="line-icon">✦</span><p><strong>Um cuidado de cada vez</strong><br>Informação clara para apoiar sua jornada.</p></div>
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-heart" viewBox="0 0 32 32"><path d="M16 27S4 19.9 4 11.5C4 5 11.8 3 16 9.2 20.2 3 28 5 28 11.5 28 19.9 16 27 16 27Z" fill="currentColor"/><path d="M8 16h4l2-4 3 8 2-4h5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0V7zM12 17v5"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2.3L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.7z"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></symbol>
+    <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+    <symbol id="i-broker" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/></symbol>
+    <symbol id="i-brain" viewBox="0 0 24 24"><path d="M12 5a3 3 0 1 0-5.9.8A4 4 0 0 0 4 13a4 4 0 0 0 3 6 3 3 0 0 0 5 1V5zM12 5a3 3 0 1 1 5.9.8A4 4 0 0 1 20 13a4 4 0 0 1-3 6 3 3 0 0 1-5 1"/></symbol>
+  </svg>
+
+  <!-- Entrada: conta local (PostgreSQL) ou visita sem persistência. -->
+  <main id="cadastro" class="onboarding" aria-labelledby="tituloEntrada">
+    <div class="onb-hero">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><svg><use href="#i-heart"/></svg></span><span class="brand-name">cardio<b>sense</b><small>Projeto acadêmico</small></span></div>
+      <div class="onb-copy">
+        <h1>Monitoramento de ECG <em>em tempo real</em></h1>
+        <p class="onb-lead">Sinal cardíaco do dispositivo CardioSense, com classificação experimental por trecho.</p>
+      </div>
+      <div class="onb-trace" aria-hidden="true">
+        <svg viewBox="0 0 600 120" preserveAspectRatio="none"><path class="trace-path" d="M0 70h70l8-6 8 6h22l6 10 10-68 10 82 8-24h34l10-12 12 12h70l8-6 8 6h22l6 10 10-68 10 82 8-24h34l10-12 12 12h70l8-6 8 6h22l6 10 10-68 10 82 8-24h34"/></svg>
+      </div>
     </div>
-    <div class="onboarding-form-wrap"><div class="form-top"><span>SEU ESPAÇO CARDIOSENSE</span></div><div class="cadastro-card"><div class="form-symbol">♡</div><h2>Vamos começar?</h2><p>Personalize sua experiência no CardioSense.</p><form id="perfil"><label>Como podemos chamar você?<input name="nome" required maxlength="80" autocomplete="off" placeholder="Seu nome"></label><div class="field-row"><label>Idade <span class="optional">opcional</span><input name="idade" type="number" min="1" max="120" placeholder="Ex.: 25"></label><label>Sexo informado <span class="optional">opcional</span><select name="sexo"><option value="">Selecione</option><option>Feminino</option><option>Masculino</option><option>Outro</option><option>Prefiro não informar</option></select></label></div><label>Histórico de doenças <span class="optional">opcional</span><textarea name="historico" rows="3" placeholder="Informe seu histórico, se desejar"></textarea></label><p class="profile-storage">Seu perfil fica apenas nesta aba e não é salvo como conta.</p><button class="primary" type="submit">Acessar meu painel</button><button class="skip-profile" type="button" id="pularCadastro">Continuar sem preencher</button></form></div></div>
-  </section>
+
+    <div class="onb-panel">
+      <div class="onb-card">
+        <h2 id="tituloEntrada">Acessar</h2>
+        <div class="segmented" role="group" aria-label="Tipo de acesso">
+          <button type="button" id="abaEntrar" data-modo="entrar" aria-pressed="true">Entrar</button>
+          <button type="button" id="abaCriar" data-modo="criar" aria-pressed="false">Criar conta</button>
+        </div>
+        <form id="perfil" data-modo="entrar" novalidate>
+          <div class="field so-criar">
+            <label for="campoNome">Nome</label>
+            <input id="campoNome" name="nome" maxlength="80" autocomplete="name" aria-required="true" aria-describedby="contaStatus">
+          </div>
+          <div class="field">
+            <label for="campoUsuario">Usuário</label>
+            <input id="campoUsuario" name="usuario" autocomplete="username" maxlength="40" autocapitalize="none" spellcheck="false" aria-required="true" aria-describedby="contaStatus">
+          </div>
+          <div class="field">
+            <label for="campoSenha">Senha</label>
+            <div class="password">
+              <input id="campoSenha" name="senha" type="password" autocomplete="current-password" maxlength="128" aria-required="true" aria-describedby="contaStatus">
+              <button type="button" class="reveal" id="mostrarSenha" aria-controls="campoSenha">Mostrar</button>
+            </div>
+            <small class="hint so-criar" id="dicaSenha">Mínimo de 10 caracteres.</small>
+          </div>
+          <fieldset class="so-criar opcionais">
+            <legend>Opcional</legend>
+            <div class="field-row">
+              <div class="field"><label for="campoIdade">Idade</label><input id="campoIdade" name="idade" type="number" inputmode="numeric" min="1" max="120" aria-describedby="contaStatus"></div>
+              <div class="field"><label for="campoSexo">Sexo</label><select id="campoSexo" name="sexo"><option value="">Selecione</option><option>Feminino</option><option>Masculino</option><option>Outro</option><option>Prefiro não informar</option></select></div>
+            </div>
+            <div class="field"><label for="campoHistorico">Histórico de saúde</label><textarea id="campoHistorico" name="historico" rows="2" maxlength="1000"></textarea></div>
+          </fieldset>
+          <p id="contaStatus" class="form-status" role="status"></p>
+          <button class="btn btn-primary btn-block" type="submit" id="enviarPerfil"><span>Entrar</span></button>
+        </form>
+        <button class="btn btn-ghost btn-block" type="button" id="pularCadastro">Continuar como visitante</button>
+        <p class="onb-foot">Não é um dispositivo médico nem fornece diagnóstico.</p>
+      </div>
+    </div>
+  </main>
+
   <div id="aplicacao" class="app-shell" hidden>
-    <aside class="sidebar"><a href="#monitoramento" class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M16 27S4 19.9 4 11.5C4 5 11.8 3 16 9.2 20.2 3 28 5 28 11.5 28 19.9 16 27 16 27Z" fill="currentColor"/><path d="M8 16h4l2-4 3 8 2-4h5" stroke="white" stroke-width="1.7" stroke-linejoin="round"/></svg></span><span>cardio<span class="brand-accent">sense</span><small>PROJETO ACADÊMICO</small></span></a>
-      <p class="nav-caption">ÁREA PRINCIPAL</p><nav class="navigation" aria-label="Navegação principal"><button data-page="monitoramento" class="selected" aria-current="page"><span class="nav-icon" aria-hidden="true">◫</span><span class="nav-text">Monitoramento</span></button><button data-page="historico"><span class="nav-icon" aria-hidden="true">◷</span><span class="nav-text">Histórico de alertas</span></button><button data-page="conectores"><span class="nav-icon" aria-hidden="true">⊞</span><span class="nav-text">Conectores</span></button><button data-page="chat"><span class="nav-icon" aria-hidden="true">✧</span><span class="nav-text">Chat com IA</span></button></nav>
-      <div class="sidebar-bottom"><div class="care-card"><div class="care-icon">♡</div><strong>Um passo de cada vez.</strong><p>Seu cuidado começa com informação.</p><span>PROJETO EDUCACIONAL</span></div><div class="profile"><div class="avatar" id="avatar">C</div><div><strong id="nomePerfil">Seu perfil</strong><small>Sessão local</small></div><button id="editarPerfil" aria-label="Encerrar sessão">⋯</button></div></div>
+    <aside class="sidebar">
+      <a href="#monitoramento" class="brand" data-page="monitoramento"><span class="brand-mark" aria-hidden="true"><svg><use href="#i-heart"/></svg></span><span class="brand-name">cardio<b>sense</b><small>Projeto acadêmico</small></span></a>
+      <nav class="navigation" aria-label="Navegação principal">
+        <button type="button" data-page="monitoramento" class="selected" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-activity"/></svg><span class="nav-text">Monitoramento</span></button>
+        <button type="button" data-page="historico"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg><span class="nav-text">Alertas</span><span class="nav-badge" data-contador aria-hidden="true" hidden>0</span></button>
+        <button type="button" data-page="conectores"><svg class="i" aria-hidden="true"><use href="#i-plug"/></svg><span class="nav-text">Serviços</span></button>
+        <button type="button" data-page="chat"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg><span class="nav-text">Assistente</span></button>
+      </nav>
+      <div class="profile">
+        <div class="avatar" id="avatar" aria-hidden="true">C</div>
+        <div class="profile-text"><strong id="nomePerfil">Perfil</strong><small id="tipoSessao">Sessão local</small></div>
+        <button type="button" class="icon-btn" id="editarPerfil" aria-label="Sair" title="Sair"><svg class="i" aria-hidden="true"><use href="#i-logout"/></svg></button>
+      </div>
     </aside>
-    <div class="workspace"><header class="topbar"><div class="breadcrumb">CardioSense <span>/</span> <strong id="paginaAtual">Monitoramento</strong></div><div class="top-actions"><span class="session-tag">AMBIENTE EDUCACIONAL</span><span id="connection" class="status offline" role="status" aria-live="polite">Aguardando dados</span><button id="editarPerfilMobile" class="mobile-profile" type="button" aria-label="Encerrar sessão">Perfil</button></div></header>
-      <main id="monitoramento" class="page"><div class="page-intro"><div><div class="eyebrow"><span></span> VISÃO GERAL</div><h1>Seu coração, <em>em foco.</em></h1><p>Acompanhe as informações recebidas pelo seu dispositivo.</p></div><div class="device-chip"><span class="device-chip-icon">⌁</span><span><small>DISPOSITIVO</small><strong id="deviceId">Aguardando</strong></span></div></div>
-        <div class="overview"><article class="overview-card featured"><div class="card-icon">♡</div><span>ANÁLISE EXPERIMENTAL</span><strong id="classification">Aguardando sinal</strong><p>Votos dos vizinhos <b id="confidence">—</b></p><small>Resultado não diagnóstico</small></article><article class="overview-card"><div class="card-icon pale">⌁</div><span>ORIGEM DO SINAL</span><strong id="source">—</strong><p>Tipo de aquisição</p></article><article class="overview-card"><div class="card-icon pale">◎</div><span>CONTATO DOS ELETRODOS</span><strong id="leads">—</strong><p>Conexão do sensor</p></article><article class="overview-card"><div class="card-icon pale">◷</div><span>AMOSTRAGEM</span><strong id="sampleRate">250 Hz</strong><p>Amostras por segundo</p></article></div>
-        <section class="chart-section"><div class="chart-heading"><div><div class="section-label"><span>⌁</span> ELETROCARDIOGRAMA</div><h2>Atividade elétrica</h2><p>O primeiro dispositivo recebido é mantido nesta página; os demais são ignorados.</p></div><div class="chart-controls"><span class="speed-tag">25 mm/s*</span><label>Escala da tela <output id="scaleValue">3,78 px/mm</output><input id="scale" type="range" min="2.5" max="6" step="0.05" value="3.78"></label></div></div><div class="chart-frame"><canvas id="ecg" aria-label="Traçado de ECG em tempo real"></canvas><div id="semSinal" class="chart-empty">Aguardando sinal do dispositivo</div></div><div class="chart-footer"><span id="legendaSinal">Aguardando dados</span><span>*Escala aproximada; ajuste à tela. ADC não calibrado em mV.</span></div></section>
+
+    <div class="workspace">
+      <header class="topbar">
+        <span class="topbar-brand brand-mark sm" aria-hidden="true"><svg><use href="#i-heart"/></svg></span>
+        <strong class="breadcrumb" id="paginaAtual">Monitoramento</strong>
+        <span id="connection" class="status" role="status">Conectando</span>
+        <button id="editarPerfilMobile" class="icon-btn mobile-profile" type="button" aria-label="Sair" title="Sair"><svg class="i" aria-hidden="true"><use href="#i-logout"/></svg></button>
+      </header>
+      <p id="avisoAlerta" class="sr-only" role="status"></p>
+
+      <main id="monitoramento" class="page" tabindex="-1" aria-labelledby="tituloMonitor">
+        <div class="page-head"><h1 id="tituloMonitor">Monitoramento</h1></div>
+        <div class="monitor-grid">
+          <section class="card monitor" aria-labelledby="tituloEcg">
+            <div class="monitor-head">
+              <h2 id="tituloEcg">ECG · derivação única</h2>
+              <span id="legendaSinal" class="dot-label" role="status">Sem sinal</span>
+            </div>
+            <div class="chart-frame">
+              <canvas id="ecg" role="img" aria-label="Traçado de ECG" aria-describedby="legendaSinal"></canvas>
+              <div id="semSinal" class="chart-empty">Aguardando dispositivo</div>
+            </div>
+            <div class="monitor-foot">
+              <span>Amplitude do ADC sem calibração · escala aproximada</span>
+              <div class="trace-controls">
+                <span>25 mm/s</span>
+                <div class="scale-control">
+                  <label for="scale">Escala</label>
+                  <input id="scale" type="range" min="2.5" max="6" step="0.05" value="3.78" aria-valuetext="3,78 px/mm">
+                  <output id="scaleValue" for="scale" aria-live="off">3,78 px/mm</output>
+                </div>
+              </div>
+            </div>
+          </section>
+          <aside class="card readings" aria-labelledby="tituloClassificacao">
+            <div class="readings-result">
+              <h2 id="tituloClassificacao" class="readings-label">Classificação</h2>
+              <p id="classification" class="dot-label">—</p>
+            </div>
+            <dl class="kv">
+              <div><dt>Concordância</dt><dd id="confidence">—</dd></div>
+              <div><dt>Eletrodos</dt><dd id="leads">—</dd></div>
+              <div><dt>Fonte</dt><dd id="source">—</dd></div>
+              <div><dt>Amostragem</dt><dd id="sampleRate">250 Hz</dd></div>
+              <div title="Apenas o primeiro dispositivo conectado é exibido."><dt>Dispositivo</dt><dd id="deviceId">—</dd></div>
+            </dl>
+            <p class="readings-note">Não é diagnóstico</p>
+          </aside>
+        </div>
+        <p class="page-note">Projeto acadêmico, sem validação clínica. Use apenas com simulador de ECG; nunca conecte eletrodos ao corpo com o equipamento ligado à rede elétrica.</p>
       </main>
-      <main id="historico" class="page secondary-page" hidden>
-        <div class="eyebrow"><span></span> ACOMPANHAMENTO</div><h1>Histórico de <em>alertas.</em></h1><p>Os alertas são registrados enquanto esta página está aberta. O traçado de ECG ainda não está vinculado à conta.</p>
-        <div class="section-layout"><section class="panel history-panel"><div class="section-topline"><div class="section-title-icon">◷</div><div><h2>Atividade recente</h2><p>Conectividade e contato do sensor</p></div><span class="subtle-tag">HISTÓRICO</span></div><div class="history-divider"></div><ul id="alertas" class="alert-list"><li class="empty-alert"><span class="empty-icon">♡</span><strong>Nenhum alerta por aqui</strong><span>Quando houver um evento, ele aparecerá nesta lista.</span></li></ul></section><aside class="side-panel"><div class="side-panel-icon">ⓘ</div><h2>Sobre este histórico</h2><p>Na conta local, os eventos salvos podem ser consultados novamente. No modo visitante, ficam apenas nesta aba.</p><span class="availability">Histórico associado à conta local</span></aside></div>
+
+      <main id="historico" class="page" tabindex="-1" aria-labelledby="tituloHistorico" hidden>
+        <div class="page-head">
+          <h1 id="tituloHistorico">Alertas</h1>
+          <p class="lead">Conexão e contato dos eletrodos.</p>
+        </div>
+        <div class="card list-card">
+          <ul id="alertas" class="alert-list" aria-labelledby="tituloHistorico"></ul>
+          <p id="notaAlertas" class="card-note"></p>
+        </div>
       </main>
-      <main id="conectores" class="page secondary-page" hidden>
-        <div class="eyebrow"><span></span> INTEGRAÇÕES</div><h1>Conecte suas <em>ferramentas.</em></h1><p>Gerencie as integrações disponíveis para o seu espaço.</p>
-        <div class="section-layout"><section class="panel integration-card"><div class="integration-head"><div class="integration-logo">✧</div><span class="subtle-tag" id="aiStatus">VERIFICANDO</span></div><div class="integration-body"><p class="mini-label">CONECTOR DE IA</p><h2>Assistente CardioSense</h2><p>Converse com uma IA usando o Codex instalado neste computador.</p></div><div class="integration-footer"><span>Autenticação do Codex</span><button data-page="chat" class="outline-button">Abrir chat</button></div></section><aside class="side-panel"><div class="side-panel-icon">◇</div><h2>Conexão segura</h2><p>O chat usa o Codex instalado e autenticado no computador servidor. A disponibilidade é confirmada ao enviar uma mensagem.</p><span class="availability">Disponível somente no computador servidor.</span></aside></div>
+
+      <main id="conectores" class="page" tabindex="-1" aria-labelledby="tituloConectores" hidden>
+        <div class="page-head">
+          <h1 id="tituloConectores">Serviços</h1>
+          <p class="lead">Atualizado a cada 5 segundos.</p>
+        </div>
+        <ul class="card list-card service-list">
+          <li class="service"><span class="service-icon" aria-hidden="true"><svg class="i"><use href="#i-broker"/></svg></span><div><h2>MQTT</h2><p id="detalheMqtt">—</p></div><span class="pill" id="statusMqtt">Verificando</span></li>
+          <li class="service"><span class="service-icon" aria-hidden="true"><svg class="i"><use href="#i-db"/></svg></span><div><h2>InfluxDB</h2><p id="detalheInflux">—</p></div><span class="pill" id="statusInflux">Verificando</span></li>
+          <li class="service"><span class="service-icon" aria-hidden="true"><svg class="i"><use href="#i-brain"/></svg></span><div><h2>Classificador</h2><p id="detalheClassificador">Modelo KNN-DTW</p></div><span class="pill" id="statusClassificador">Verificando</span></li>
+          <li class="service"><span class="service-icon" aria-hidden="true"><svg class="i"><use href="#i-spark"/></svg></span><div><h2>Assistente</h2><p>Codex no computador servidor</p></div><span class="pill" id="aiStatus">Verificando</span></li>
+        </ul>
       </main>
-      <main id="chat" class="page secondary-page" hidden>
-        <div class="eyebrow"><span></span> ASSISTENTE CARDIOSENSE</div><h1>Um espaço para <em>conversar.</em></h1><p>Suas dúvidas, em um só lugar.</p>
-        <section class="panel chat-panel"><div class="chat-header"><div class="chat-header-icon">✧</div><div><strong>Assistente CardioSense</strong><span id="aiChatStatus">Verificando conexão</span></div><span class="subtle-tag" id="aiBadge">VERIFICANDO</span></div><div class="empty-chat" id="chatIntro"><div class="chat-orbit"><span class="chat-icon">✧</span></div><h2>Como podemos ajudar?</h2><p id="chatHint">Configure o conector para iniciar uma conversa.</p><button data-page="conectores" class="outline-button">Explorar conectores</button></div><div id="mensagens" class="messages" aria-live="polite"></div><p class="chat-consent">Ao enviar, sua mensagem será transmitida à OpenAI. Não envie dados pessoais ou de saúde sem considerar essa transferência.</p><form class="composer" id="chatForm"><input disabled id="chatInput" aria-label="Mensagem" maxlength="4000" placeholder="Digite sua mensagem"><button disabled id="chatSend">Enviar</button></form><p class="chat-note" id="chatFeedback">A conversa fica nesta aba. O assistente não acessa automaticamente perfil, ECG ou alertas. Anexos e câmera ainda não estão disponíveis.</p></section>
+
+      <main id="chat" class="page page-chat" tabindex="-1" aria-labelledby="tituloChat" hidden>
+        <div class="page-head page-head-row">
+          <div>
+            <h1 id="tituloChat">Assistente</h1>
+            <p class="lead">Dúvidas gerais. Não acessa seu ECG, perfil ou alertas.</p>
+          </div>
+          <span class="pill" id="aiBadge">Verificando</span>
+        </div>
+        <section class="card chat-panel">
+          <div class="chat-body">
+            <div class="empty-chat" id="chatIntro">
+              <h2 id="aiChatStatus">Verificando…</h2>
+              <p id="chatHint"></p>
+              <button type="button" data-page="conectores" class="btn btn-outline">Ver serviços</button>
+            </div>
+            <div id="mensagens" class="messages" role="log" aria-label="Conversa"></div>
+          </div>
+          <div class="chat-bottom">
+            <form class="composer" id="chatForm">
+              <input disabled id="chatInput" aria-label="Mensagem" maxlength="4000" placeholder="Mensagem" autocomplete="off">
+              <button disabled type="submit" id="chatSend" class="btn btn-primary" aria-label="Enviar"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg><span>Enviar</span></button>
+            </form>
+            <p class="chat-feedback" id="chatFeedback" role="status"></p>
+            <p class="chat-note">Enviado à OpenAI e não salvo. Não inclua dados pessoais ou de saúde.</p>
+          </div>
+        </section>
       </main>
     </div>
-  </div><script type="module" src="app.js"></script>
-</body></html>
+
+    <nav class="tabbar" aria-label="Navegação principal">
+      <button type="button" data-page="monitoramento" class="selected" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-activity"/></svg><span>Monitor</span></button>
+      <button type="button" data-page="historico"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg><span>Alertas</span><span class="nav-badge" data-contador aria-hidden="true" hidden>0</span></button>
+      <button type="button" data-page="conectores"><svg class="i" aria-hidden="true"><use href="#i-plug"/></svg><span>Serviços</span></button>
+      <button type="button" data-page="chat"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg><span>Assistente</span></button>
+    </nav>
+  </div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

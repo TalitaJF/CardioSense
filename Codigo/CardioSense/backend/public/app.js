@@ -40,7 +40,7 @@ async function verificarConector() {
     const status = await (await fetch('/api/ai/status')).json();
     const disponivel = status.available === true;
     conectorDisponivel = disponivel;
-    aiStatus.textContent = aiBadge.textContent = disponivel ? 'Ativo' : 'Indisponível';
+    aiStatus.textContent = aiBadge.textContent = disponivel ? 'Localizado' : 'Indisponível';
     aiStatus.className = aiBadge.className = disponivel ? 'pill ok' : 'pill off';
     titulo.textContent = disponivel ? 'Faça uma pergunta' : 'Disponível só no computador servidor';
     dica.textContent = disponivel ? '' : 'Requer o Codex instalado e autenticado.';

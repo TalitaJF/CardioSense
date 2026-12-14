@@ -1,26 +1,9 @@
-name: cardiosense
 services:
-  postgres:
-    image: postgres:16-alpine
-    env_file:
-      - .env.postgres
-    ports:
-      - "127.0.0.1:55432:5432"
-    volumes:
-      - cardiosense_pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U cardiosense -d cardiosense"]
-      interval: 5s
-      timeout: 5s
-      retries: 12
-    restart: unless-stopped
   classifier:
     build:
       context: ./ml
     ports:
       - "127.0.0.1:18000:8000"
     volumes:
-      - ./ml/model/knn_dtw_prototypes.npz:/model/knn_dtw_prototypes.npz:ro
+      - ./ml/model/atributos_logistica.npz:/model/atributos_logistica.npz:ro
     restart: unless-stopped
-volumes:
-  cardiosense_pgdata:

@@ -1,59 +1,73 @@
-# [SIGLA/Nome do projeto] - [Descrição curta do projeto, até 80 caracteres]
+# CardioSense - Monitor de ECG IoT com ESP32, AD8232 e classificação experimental
 
-Template para Trabalhos Interdisciplinares (TI) do curso de Engenharia de Computação. Este repositório deve ser clonado e preenchido conforme as orientações de cada disciplina.
+CardioSense é um protótipo acadêmico de eletrocardiograma (ECG) de uma derivação. Um ESP32 lê o sensor AD8232 e envia o sinal pela internet (MQTT com TLS) a um servidor, que mostra o traçado em tempo real, classifica trechos do sinal como **Normal** ou **Anormal** e acende um LED no dispositivo.
 
-> **Orientação importante:** preencha corretamente o arquivo `CITATION.cff`.
-> O campo `title` deve seguir o mesmo título usado neste README:
-> `"[SIGLA/Nome] - Descrição curta do projeto (até 80 caracteres)"`.
-> Adicione ou remova autores conforme a composição da equipe.
+> **Aviso:** o CardioSense não é um equipamento médico e não faz diagnóstico. A classificação é experimental e não foi validada com o AD8232.
 
 ## Informações gerais
 
-* **Disciplina:** [Ex.: TI I, TI II, TI III]
-* **Ano/Semestre:** [Ex.: 2026/1, 2026/2]
+* **Disciplina:** [preencher]
+* **Ano/Semestre:** [preencher]
 
 ## Alunos integrantes da equipe
 
-* [Nome completo do aluno 1]
-* [Nome completo do aluno 2]
-* [Adicione ou remova integrantes conforme a equipe]
+* [preencher]
 
 ## Professores responsáveis
 
-* [Nome completo do professor 1]
-* [Nome completo do professor 2]
+* [preencher]
 
 ## Resumo
 
-[Escreva um ou dois parágrafos resumindo o objetivo do seu projeto.]
+O projeto investiga como um monitor de ECG de baixo custo pode ser integrado à Internet das Coisas. O ESP32 amostra o AD8232 a 250 Hz e publica pacotes de 200 ms num broker MQTT em nuvem (EMQX Cloud). Um servidor Node.js recebe os pacotes, exibe o traçado num painel web, classifica janelas de 2 s com um modelo treinado na base pública MIT-BIH e devolve o resultado ao dispositivo, que acende um LED verde (normal) ou vermelho (anormal). O painel também analisa arquivos de ECG, guarda um histórico por conta e oferece um assistente de IA que orienta a pessoa sem fazer diagnóstico.
 
 ## Problema
 
-[Descreva o problema investigado ou resolvido pelo projeto. Explique a necessidade, oportunidade ou desafio identificado.]
+Exames de ECG exigem equipamento e profissionais especializados, o que dificulta o acompanhamento contínuo e o ensino prático do tema. Sensores baratos como o AD8232 permitem experimentar a captura do sinal, mas não resolvem sozinhos a transmissão segura, a visualização remota e a interpretação dos dados.
 
 ## Solução proposta
 
-[Explique a solução proposta. Informe se o projeto é um sistema embarcado, dispositivo, circuito, aplicação, plataforma, algoritmo, modelo ou uma combinação de hardware e software.]
+Um sistema que combina hardware e software:
+
+* **Dispositivo:** ESP32 + AD8232 + dois LEDs, com firmware em C++ (Arduino).
+* **Comunicação:** MQTT com TLS e validação de certificado, por um broker em nuvem.
+* **Servidor e painel web:** traçado em tempo real, análise de arquivos (CSV, TXT, PhysioNet `.hea/.dat`), histórico por conta e assistente de IA.
+* **Classificador:** atributos de ritmo e forma do batimento com regressão logística, treinado na MIT-BIH. No conjunto de teste, acertou 89,5% (95% dos anormais e 84% dos normais), contra 78% do método anterior (KNN-DTW).
 
 ## Arquitetura da solução
 
-[Descreva os principais componentes da solução e como eles se integram: hardware (sensores, atuadores, microcontroladores, alimentação), firmware, software, banco de dados, APIs, serviços externos, algoritmos ou módulos. Inclua um diagrama de blocos, quando aplicável.]
+```
+AD8232 ──► ESP32 ──MQTT/TLS──► EMQX Cloud ──► Servidor Node.js ──WebSocket──► Painel web
+                                                  │
+   LED verde/vermelho ◄── resultado ──────────────┤
+                                                  ▼
+                                    Classificador Python · PostgreSQL · Assistente de IA
+```
+
+Detalhes em [`Codigo/CardioSense/README.md`](Codigo/CardioSense/README.md) e [`Codigo/CardioSense/docs/ARQUITETURA_MQTT.md`](Codigo/CardioSense/docs/ARQUITETURA_MQTT.md).
 
 ## Tecnologias utilizadas
 
-* **Hardware:** [Ex.: ESP32, Arduino, Raspberry Pi, sensores, módulos de comunicação. Deixe em branco se não houver.]
-* **Linguagens:** [Ex.: C, C++, Python, JavaScript]
-* **Frameworks/Bibliotecas:** [Ex.: FreeRTOS, PlatformIO, React, Node.js, Flask]
-* **Ferramentas:** [Ex.: Git, KiCad, Proteus, Wokwi, Docker, VS Code]
+* **Hardware:** ESP32 DevKit, módulo AD8232, eletrodos descartáveis, LEDs.
+* **Linguagens:** C++ (Arduino), JavaScript (Node.js e navegador), Python.
+* **Frameworks/Bibliotecas:** PubSubClient, Express, ws, mqtt.js, pg, NumPy, SciPy, Numba, WFDB.
+* **Serviços:** EMQX Cloud (MQTT), PostgreSQL, InfluxDB Cloud (opcional), provedores de IA (Claude, Codex, OpenAI).
+* **Ferramentas:** Arduino IDE, VS Code, Docker, Git.
 
 ## Instruções de utilização
 
-[Assim que a primeira versão do sistema estiver disponível, complemente esta seção com as instruções de utilização. Se aplicável, organize em subtítulos: **Montagem** do hardware, **Gravação do firmware**, **Instalação e execução do software**, **Testes**.]
+Resumo (passo a passo completo em [`Codigo/CardioSense/README.md`](Codigo/CardioSense/README.md)):
+
+1. **Montagem:** AD8232 no 3V3 e GND do ESP32, saída no GPIO36, LO+ no GPIO25, LO− no GPIO26, LED verde no GPIO12 e vermelho no GPIO14.
+2. **Firmware:** copie `CardioSense_MQTT/config.h.example` para `config.h`, preencha Wi-Fi e MQTT e grave `CardioSense_MQTT.ino`.
+3. **Servidor:** em `Codigo/CardioSense/backend`, copie `.env.example` para `.env`, preencha o MQTT e rode `npm install`.
+4. **Execução:** dê dois cliques em `Codigo/CardioSense/INICIAR_SENSOR.bat` e abra <http://localhost:3000>.
+5. **Testes:** `Codigo/CardioSense/testes/executar.ps1`.
 
 ## Estrutura do repositório
 
-* **`/Codigo`** — Firmware, aplicações, scripts, simulações, testes e demais arquivos necessários para executar ou reproduzir a solução. Organize esta pasta conforme as exigências da disciplina e a natureza do projeto.
-* **`/Hardware`** — Esquemáticos, PCBs, lista de materiais (BOM), datasheets e mecânica. *(Apague esta pasta se o projeto não envolver hardware.)*
-* **`/Documentacao`** — Relatórios, requisitos, arquitetura, testes e documentação técnica.
-* **`/Artefatos`** — Atas, canvas, diagramas, protótipos, especificações e demais artefatos produzidos.
-* **`/Divulgacao`** — Apresentações, vídeos, fotos e materiais de divulgação.
+* **`/Codigo`** — firmware, servidor, painel web, classificador e testes (`Codigo/CardioSense`).
+* **`/Hardware`** — esquemáticos e lista de materiais.
+* **`/Documentacao`** — contexto, requisitos e documentação técnica.
+* **`/Artefatos`** — atas, diagramas e demais artefatos.
+* **`/Divulgacao`** — apresentações, vídeos e fotos.

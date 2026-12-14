@@ -1,10 +1,14 @@
+# Segredos: nunca versionar (use os arquivos .example)
 **/config.h
 **/.env
-**/.env.postgres
+**/.env.*
+!**/.env.example
+# Dependências, dados brutos e arquivos gerados
 **/node_modules/
+**/__pycache__/
 *.log
+*.zip
 ml/data/
-ml/__pycache__/
+ml/avaliacao/distancias_dtw.npz
 pacote_celular/
 publicacao_cardiosense/
-*.zip

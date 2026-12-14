@@ -39,6 +39,8 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'Os testes de perfis falharam.' }
   node (Join-Path $PSScriptRoot 'lotes.mjs')
   if ($LASTEXITCODE -ne 0) { throw 'Os testes dos lotes falharam.' }
+  node (Join-Path $PSScriptRoot 'conectores.mjs')
+  if ($LASTEXITCODE -ne 0) { throw 'Os testes dos conectores falharam.' }
   node --test (Join-Path $PSScriptRoot 'chat_isolamento.test.cjs') (Join-Path $PSScriptRoot 'dispositivos.test.cjs')
   if ($LASTEXITCODE -ne 0) { throw 'Os testes da interface falharam.' }
   Write-Host 'Todos os testes passaram.'

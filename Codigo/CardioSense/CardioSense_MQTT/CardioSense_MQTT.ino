@@ -16,8 +16,10 @@ constexpr uint8_t PIN_LO_MINUS = 26;
 constexpr uint8_t LED_VERDE = 12;
 constexpr uint8_t LED_VERMELHO = 14;
 constexpr uint32_t LED_DURACAO_MS = 6000;
+constexpr uint32_t LED_ARQUIVO_MS = 15000;  // resultado de arquivo: LED aceso por mais tempo
 uint32_t ledAte = 0;
 bool ledAtivo = false;
+bool ledDeArquivo = false;  // resultado de arquivo não depende dos eletrodos
 
 constexpr uint16_t SAMPLE_RATE_HZ = 250;
 constexpr uint32_t SAMPLE_INTERVAL_US = 1000000UL / SAMPLE_RATE_HZ;
@@ -56,15 +58,22 @@ void receberMqtt(char* topic, byte* payload, unsigned int length) {
   char* separador = strchr(texto, ':');
   if (!separador) return;
   *separador++ = '\0';
+  // Formato: "<normal|anormal>:<epoch ms>" (sensor) ou "<normal|anormal>:<epoch ms>:arquivo" (arquivo).
+  char* origem = strchr(separador, ':');
+  if (origem) *origem++ = '\0';
+  const bool deArquivo = origem && strcmp(origem, "arquivo") == 0;
   const uint64_t enviado = strtoull(separador, nullptr, 10);
   const uint64_t agora = epochMillis();
-  if (enviado > agora + 1000 || agora > enviado + 3000 || digitalRead(PIN_LO_PLUS) || digitalRead(PIN_LO_MINUS)) return;
+  if (enviado > agora + 1000 || agora > enviado + 3000) return;
+  if (!deArquivo && (digitalRead(PIN_LO_PLUS) || digitalRead(PIN_LO_MINUS))) return;
   apagarLeds();
   if (strcmp(texto, "normal") == 0) digitalWrite(LED_VERDE, HIGH);
   else if (strcmp(texto, "anormal") == 0) digitalWrite(LED_VERMELHO, HIGH);
   else return;
+  Serial.printf("[LED] %s%s\n", texto, deArquivo ? " (arquivo)" : "");
   ledAtivo = true;
-  ledAte = millis() + LED_DURACAO_MS;
+  ledDeArquivo = deArquivo;
+  ledAte = millis() + (deArquivo ? LED_ARQUIVO_MS : LED_DURACAO_MS);
 }
 
 uint64_t epochMillis() {
@@ -79,6 +88,7 @@ void syncClock() {
   while (time(nullptr) < 1700000000 && millis() - startedAt < 15000) {
     delay(200);
   }
+  Serial.println(time(nullptr) >= 1700000000 ? "[NTP] Relogio sincronizado." : "[NTP] Sem horario ainda (TLS e envio aguardam).");
 }
 
 void connectWiFi() {
@@ -86,9 +96,12 @@ void connectWiFi() {
 
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  Serial.printf("[WiFi] Conectando a \"%s\"", WIFI_SSID);
   while (WiFi.status() != WL_CONNECTED) {
     delay(500);
+    Serial.print('.');
   }
+  Serial.printf("\n[WiFi] Conectado. IP %s, sinal %d dBm\n", WiFi.localIP().toString().c_str(), WiFi.RSSI());
 }
 
 void connectMqtt() {
@@ -106,7 +119,11 @@ void connectMqtt() {
     if (connected) {
       mqtt.publish(statusTopic, "online", true);
       mqtt.subscribe(classificacaoTopic);
+      Serial.printf("[MQTT] Conectado a %s:%d. Publicando em %s\n", MQTT_HOST, MQTT_PORT, ecgTopic);
     } else {
+      // Codigos do PubSubClient: -4 tempo esgotado, -2 falha de rede/TLS (host, porta, CA ou relogio),
+      // 4 usuario/senha incorretos, 5 nao autorizado.
+      Serial.printf("[MQTT] Falha ao conectar (codigo %d). Nova tentativa em 2 s.\n", mqtt.state());
       delay(2000);
     }
   }
@@ -165,6 +182,10 @@ bool publishPacket(bool loPlus, bool loMinus) {
   }
 
   const bool published = mqtt.publish(ecgTopic, payload, false);
+  // Resumo a cada 5 s (25 pacotes): confirma envio e estado dos eletrodos.
+  static uint32_t enviados = 0, falhas = 0;
+  if (published) ++enviados; else ++falhas;
+  if ((enviados + falhas) % 25 == 0) Serial.printf("[ECG] %lu pacotes enviados, %lu falhas. Eletrodos: %s\n", static_cast<unsigned long>(enviados), static_cast<unsigned long>(falhas), (loPlus || loMinus) ? "SOLTOS" : "ok");
   // Uma publicação que falha também conta: o backend pode detectar a lacuna.
   ++sequenceNumber;
   return published;
@@ -172,6 +193,8 @@ bool publishPacket(bool loPlus, bool loMinus) {
 
 void setup() {
   Serial.begin(115200);
+  delay(300);
+  Serial.printf("\n[CardioSense] Iniciando dispositivo %s\n", DEVICE_ID);
   pinMode(LED_VERDE, OUTPUT);
   pinMode(LED_VERMELHO, OUTPUT);
   apagarLeds();
@@ -198,7 +221,7 @@ void setup() {
 }
 
 void loop() {
-  if (ledAtivo && (static_cast<int32_t>(millis() - ledAte) >= 0 || digitalRead(PIN_LO_PLUS) || digitalRead(PIN_LO_MINUS) || WiFi.status() != WL_CONNECTED || !mqtt.connected())) apagarLeds();
+  if (ledAtivo && (static_cast<int32_t>(millis() - ledAte) >= 0 || (!ledDeArquivo && (digitalRead(PIN_LO_PLUS) || digitalRead(PIN_LO_MINUS))) || WiFi.status() != WL_CONNECTED || !mqtt.connected())) apagarLeds();
   if (WiFi.status() != WL_CONNECTED || !mqtt.connected()) {
     // Descartar o pacote parcial e sinalizar perda após interrupção de conexão.
     sampleCount = 0;

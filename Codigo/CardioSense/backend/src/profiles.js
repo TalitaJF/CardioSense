@@ -34,6 +34,13 @@ export function installProfiles(app) {
     CREATE TABLE IF NOT EXISTS cs_alerts (
       id UUID PRIMARY KEY, session_id UUID NOT NULL REFERENCES cs_monitor_sessions(id) ON DELETE CASCADE,
       message TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+    CREATE TABLE IF NOT EXISTS cs_ecg_history (
+      id UUID PRIMARY KEY, profile_id UUID NOT NULL REFERENCES cs_profiles(id) ON DELETE CASCADE,
+      filename TEXT NOT NULL, label TEXT NOT NULL, confidence REAL NOT NULL,
+      samples JSONB NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+    -- Cada análise usa só uma janela de 2 s; a duração total do arquivo é guardada para deixar isso claro.
+    ALTER TABLE cs_ecg_history ADD COLUMN IF NOT EXISTS window_seconds REAL NOT NULL DEFAULT 2;
+    ALTER TABLE cs_ecg_history ADD COLUMN IF NOT EXISTS total_seconds REAL;
   `).catch(() => { console.error('Não foi possível preparar as tabelas do PostgreSQL.'); return false; });
   const restricted = async (req, res, next) => {
     if (!loopback(req)) return err(res, 403, 'Cadastro disponível apenas no computador servidor.');
@@ -49,6 +56,13 @@ export function installProfiles(app) {
       if (!result.rows[0]) return err(res, 401, 'Entre na sua conta.');
       req.profile = result.rows[0]; next();
     } catch { err(res, 503, 'Banco de perfis indisponível.'); }
+  };
+  // O cookie é compartilhado entre abas. A página informa a conta que espera (id recebido no
+  // login); se outra aba trocou de conta, a operação é recusada em vez de usar a conta errada.
+  const mesmaConta = (req, res, next) => {
+    const esperado = req.get('x-cardiosense-profile') || '';
+    if (esperado !== req.profile.id) return err(res, 409, 'A conta ativa mudou em outra aba. Entre novamente nesta aba.');
+    next();
   };
   // Só aceite nomes curtos e dados limitados para evitar arquivos e cargas excessivas.
   app.post('/api/profiles/register', restricted, async (req, res) => {
@@ -77,26 +91,54 @@ export function installProfiles(app) {
       const token = crypto.randomBytes(32).toString('hex');
       await db.query("INSERT INTO cs_login_sessions(token_hash,profile_id,expires_at) VALUES($1,$2,now()+interval '12 hours')", [digest(token),profile.id]);
       res.setHeader('Set-Cookie', `cs_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`);
-      res.json({ name: profile.display_name });
+      res.json({ id: profile.id, name: profile.display_name });
     } catch { err(res, 503, 'Não foi possível entrar.'); }
   });
-  app.post('/api/profiles/me', restricted, authenticate, (req, res) => res.json({ name:req.profile.display_name, age:req.profile.age, sex:req.profile.sex, history:req.profile.medical_history }));
-  app.post('/api/profiles/logout', restricted, authenticate, async (req, res) => {
+  app.post('/api/profiles/me', restricted, authenticate, (req, res) => res.json({ id:req.profile.id, name:req.profile.display_name, age:req.profile.age, sex:req.profile.sex, history:req.profile.medical_history }));
+  app.post('/api/profiles/logout', restricted, authenticate, mesmaConta, async (req, res) => {
     try { await db.query('DELETE FROM cs_login_sessions WHERE token_hash=$1',[digest(cookie(req))]); res.setHeader('Set-Cookie','cs_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'); res.json({ok:true}); }
     catch { err(res,503,'Não foi possível sair.'); }
   });
-  app.post('/api/profiles/sessions', restricted, authenticate, async (req,res) => {
+  app.post('/api/profiles/sessions', restricted, authenticate, mesmaConta, async (req,res) => {
     try { const id=crypto.randomUUID(); await db.query('INSERT INTO cs_monitor_sessions(id,profile_id) VALUES($1,$2)',[id,req.profile.id]); res.status(201).json({id}); }
     catch { err(res,503,'Não foi possível iniciar a sessão.'); }
   });
-  app.post('/api/profiles/alerts', restricted, authenticate, async (req,res) => {
+  app.post('/api/profiles/alerts', restricted, authenticate, mesmaConta, async (req,res) => {
     const {sessionId,message}=req.body || {};
     if (typeof sessionId !== 'string' || !/^[a-f0-9-]{36}$/.test(sessionId) || typeof message !== 'string' || !message.trim() || message.length>300) return err(res,400,'Alerta inválido.');
     try { const inserted=await db.query('INSERT INTO cs_alerts(id,session_id,message) SELECT $1,id,$2 FROM cs_monitor_sessions WHERE id=$3 AND profile_id=$4 RETURNING id',[crypto.randomUUID(),message.trim(),sessionId,req.profile.id]); if (!inserted.rowCount) return err(res,403,'Sessão não encontrada.'); res.status(201).json({ok:true}); }
     catch { err(res,503,'Não foi possível salvar o alerta.'); }
   });
-  app.post('/api/profiles/alerts/list', restricted, authenticate, async (req,res) => {
+  app.post('/api/profiles/alerts/list', restricted, authenticate, mesmaConta, async (req,res) => {
     try { const {rows}=await db.query('SELECT a.message,a.created_at FROM cs_alerts a JOIN cs_monitor_sessions s ON s.id=a.session_id WHERE s.profile_id=$1 ORDER BY a.created_at DESC LIMIT 100',[req.profile.id]); res.json({alerts:rows}); }
     catch { err(res,503,'Não foi possível carregar os alertas.'); }
+  });
+  app.post('/api/profiles/ecg', restricted, authenticate, mesmaConta, async (req,res) => {
+    const {filename,label,confidence,samples,total_seconds:total}=req.body || {};
+    if (total !== undefined && total !== null && (!Number.isFinite(total) || total < 2 || total > 86400)) return err(res,400,'Duração do arquivo inválida.');
+    if (typeof filename !== 'string' || filename.length > 150 || !['normal','anormal'].includes(label) || !Number.isFinite(confidence) || confidence<0 || confidence>1 || !Array.isArray(samples) || samples.length !== 500 || samples.some(v=>!Number.isFinite(v) || Math.abs(v)>50)) return err(res,400,'Dados do ECG inválidos.');
+    try { await db.query('INSERT INTO cs_ecg_history(id,profile_id,filename,label,confidence,samples,window_seconds,total_seconds) VALUES($1,$2,$3,$4,$5,$6,2,$7)',[crypto.randomUUID(),req.profile.id,filename,label,confidence,JSON.stringify(samples),total ?? null]); res.status(201).json({ok:true}); }
+    catch { err(res,503,'Não foi possível salvar o ECG.'); }
+  });
+  app.post('/api/profiles/ecg/list', restricted, authenticate, mesmaConta, async (req,res) => {
+    try { const r=await db.query('SELECT id,filename,label,confidence,window_seconds,total_seconds,created_at FROM cs_ecg_history WHERE profile_id=$1 ORDER BY created_at DESC LIMIT 100',[req.profile.id]); res.json({items:r.rows}); }
+    catch { err(res,503,'Não foi possível carregar o histórico.'); }
+  });
+  app.post('/api/profiles/ecg/latest', restricted, authenticate, mesmaConta, async (req,res) => {
+    try { const r=await db.query('SELECT filename,label,confidence,samples,window_seconds,total_seconds,created_at FROM cs_ecg_history WHERE profile_id=$1 ORDER BY created_at DESC LIMIT 1',[req.profile.id]); res.json({item:r.rows[0] || null}); }
+    catch { err(res,503,'Não foi possível carregar o ECG.'); }
+  });
+  // Traçado (2 s) de um registro da própria conta, para visualização no Histórico.
+  app.post('/api/profiles/ecg/get', restricted, authenticate, mesmaConta, async (req,res) => {
+    const id=req.body?.id;
+    if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id)) return err(res,400,'Registro inválido.');
+    try { const r=await db.query('SELECT id,filename,label,confidence,samples,window_seconds,total_seconds,created_at FROM cs_ecg_history WHERE id=$1 AND profile_id=$2',[id,req.profile.id]); if (!r.rowCount) return err(res,404,'Registro não encontrado.'); res.json({item:r.rows[0]}); }
+    catch { err(res,503,'Não foi possível carregar o ECG.'); }
+  });
+  app.post('/api/profiles/ecg/delete', restricted, authenticate, mesmaConta, async (req,res) => {
+    const id=req.body?.id;
+    if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id)) return err(res,400,'Registro inválido.');
+    try { const r=await db.query('DELETE FROM cs_ecg_history WHERE id=$1 AND profile_id=$2',[id,req.profile.id]); if (!r.rowCount) return err(res,404,'Registro não encontrado.'); res.json({ok:true}); }
+    catch { err(res,503,'Não foi possível excluir o registro.'); }
   });
 }

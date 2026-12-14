@@ -1,0 +1,9 @@
+# Dependências Python opcionais do servidor (o backend Node chama o interpretador de PYTHON_BIN, padrão "python").
+# Instalação: python -m pip install -r backend/requirements.txt
+#
+# Leitura de PDF anexado no Assistente. Sem ela, o servidor recusa PDFs com mensagem clara.
+pypdf>=4.0
+# Leitura de registros PhysioNet (.hea/.dat) no Monitoramento.
+wfdb>=4.1,<7  # rdrecord(sampto=...) usado em scripts/read-wfdb.py
+numpy>=1.24
+scipy>=1.10

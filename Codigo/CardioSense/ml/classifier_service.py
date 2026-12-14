@@ -1,4 +1,8 @@
-"""Servico HTTP local de classificacao KNN-DTW, sem framework externo."""
+"""Servico HTTP local de classificacao do CardioSense, sem framework externo.
+
+Metodo padrao: atributos de ritmo e forma + regressao logistica (model/atributos_logistica.npz).
+CARDIOSENSE_METODO=dtw volta ao KNN-DTW antigo.
+"""
 
 from __future__ import annotations
 
@@ -7,13 +11,21 @@ import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from dtw_model import DtwKnnModel
-
-
-MODEL_PATH = Path(os.getenv("CARDIOSENSE_MODEL", Path(__file__).parent / "model" / "knn_dtw_prototypes.npz"))
+METODO = os.getenv("CARDIOSENSE_METODO", "atributos").strip().lower()
 PORT = int(os.getenv("CLASSIFIER_PORT", "8000"))
 HOST = os.getenv("CLASSIFIER_HOST", "127.0.0.1")
-model = DtwKnnModel(MODEL_PATH)
+if METODO == "dtw":
+    from dtw_model import DtwKnnModel
+
+    MODEL_PATH = Path(os.getenv("CARDIOSENSE_MODEL", Path(__file__).parent / "model" / "knn_dtw_prototypes.npz"))
+    model = DtwKnnModel(MODEL_PATH)
+    DESCRICAO = {"prototypes": len(model.y)}
+else:
+    from atributos_model import AtributosModel
+
+    MODEL_PATH = Path(os.getenv("CARDIOSENSE_MODEL", Path(__file__).parent / "model" / "atributos_logistica.npz"))
+    model = AtributosModel(MODEL_PATH)
+    DESCRICAO = {"method": "atributos + regressao logistica"}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -27,7 +39,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/health":
-            self.send_json(200, {"ok": True, "model": str(MODEL_PATH), "prototypes": len(model.y)})
+            self.send_json(200, {"ok": True, "model": str(MODEL_PATH), **DESCRICAO})
         else:
             self.send_json(404, {"error": "not found"})
 

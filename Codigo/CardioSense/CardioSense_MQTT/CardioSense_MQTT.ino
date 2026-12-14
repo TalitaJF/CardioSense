@@ -7,6 +7,14 @@
 
 #include "config.h"
 
+// Rede corporativa/universitária (WPA2-Enterprise, PEAP): defina WIFI_EAP_IDENTITY em config.h.
+#if defined(WIFI_EAP_IDENTITY) && ESP_ARDUINO_VERSION_MAJOR < 3
+#include "esp_wpa2.h"
+#endif
+#ifndef WIFI_EAP_USERNAME
+#define WIFI_EAP_USERNAME WIFI_EAP_IDENTITY
+#endif
+
 // CardioSense - ESP32 + AD8232 + MQTT/TLS
 // AD8232: OUT -> GPIO36 (VP), LO+ -> GPIO25, LO- -> GPIO26.
 
@@ -64,8 +72,15 @@ void receberMqtt(char* topic, byte* payload, unsigned int length) {
   const bool deArquivo = origem && strcmp(origem, "arquivo") == 0;
   const uint64_t enviado = strtoull(separador, nullptr, 10);
   const uint64_t agora = epochMillis();
-  if (enviado > agora + 1000 || agora > enviado + 3000) return;
-  if (!deArquivo && (digitalRead(PIN_LO_PLUS) || digitalRead(PIN_LO_MINUS))) return;
+  Serial.printf("[LED] Comando recebido: %s%s\n", texto, deArquivo ? " (arquivo)" : "");
+  if (enviado > agora + 1000 || agora > enviado + 3000) {
+    Serial.printf("[LED] Ignorado: relogio diferente do servidor (%lld ms)\n", static_cast<long long>(agora) - static_cast<long long>(enviado));
+    return;
+  }
+  if (!deArquivo && (digitalRead(PIN_LO_PLUS) || digitalRead(PIN_LO_MINUS))) {
+    Serial.println("[LED] Ignorado: eletrodos sem contato");
+    return;
+  }
   apagarLeds();
   if (strcmp(texto, "normal") == 0) digitalWrite(LED_VERDE, HIGH);
   else if (strcmp(texto, "anormal") == 0) digitalWrite(LED_VERMELHO, HIGH);
@@ -95,8 +110,22 @@ void connectWiFi() {
   if (WiFi.status() == WL_CONNECTED) return;
 
   WiFi.mode(WIFI_STA);
+#if defined(WIFI_EAP_IDENTITY)
+  // WPA2-Enterprise (PEAP/MSCHAPv2), como em redes de universidade.
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  WiFi.begin(WIFI_SSID, WPA2_AUTH_PEAP, WIFI_EAP_IDENTITY, WIFI_EAP_USERNAME, WIFI_PASSWORD);
+#else
+  esp_wifi_sta_wpa2_ent_set_identity((uint8_t*)WIFI_EAP_IDENTITY, strlen(WIFI_EAP_IDENTITY));
+  esp_wifi_sta_wpa2_ent_set_username((uint8_t*)WIFI_EAP_USERNAME, strlen(WIFI_EAP_USERNAME));
+  esp_wifi_sta_wpa2_ent_set_password((uint8_t*)WIFI_PASSWORD, strlen(WIFI_PASSWORD));
+  esp_wifi_sta_wpa2_ent_enable();
+  WiFi.begin(WIFI_SSID);
+#endif
+  Serial.printf("[WiFi] Conectando a \"%s\" (WPA2-Enterprise, usuario %s)", WIFI_SSID, WIFI_EAP_IDENTITY);
+#else
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   Serial.printf("[WiFi] Conectando a \"%s\"", WIFI_SSID);
+#endif
   while (WiFi.status() != WL_CONNECTED) {
     delay(500);
     Serial.print('.');
@@ -118,7 +147,7 @@ void connectMqtt() {
 
     if (connected) {
       mqtt.publish(statusTopic, "online", true);
-      mqtt.subscribe(classificacaoTopic);
+      Serial.printf("[MQTT] Assinando %s: %s\n", classificacaoTopic, mqtt.subscribe(classificacaoTopic) ? "pedido enviado" : "falhou");
       Serial.printf("[MQTT] Conectado a %s:%d. Publicando em %s\n", MQTT_HOST, MQTT_PORT, ecgTopic);
     } else {
       // Codigos do PubSubClient: -4 tempo esgotado, -2 falha de rede/TLS (host, porta, CA ou relogio),
@@ -197,6 +226,11 @@ void setup() {
   Serial.printf("\n[CardioSense] Iniciando dispositivo %s\n", DEVICE_ID);
   pinMode(LED_VERDE, OUTPUT);
   pinMode(LED_VERMELHO, OUTPUT);
+  // Teste dos LEDs ao ligar: verde e depois vermelho por 1 s cada. Se não acenderem, confira a ligação.
+  Serial.println("[LED] Teste: verde");
+  digitalWrite(LED_VERDE, HIGH); delay(1000); digitalWrite(LED_VERDE, LOW);
+  Serial.println("[LED] Teste: vermelho");
+  digitalWrite(LED_VERMELHO, HIGH); delay(1000); digitalWrite(LED_VERMELHO, LOW);
   apagarLeds();
   pinMode(PIN_LO_PLUS, INPUT);
   pinMode(PIN_LO_MINUS, INPUT);

@@ -80,7 +80,8 @@ Ligações:
 
 1. No EMQX Cloud, crie um usuário para o dispositivo e outro para o servidor (`Access Control › Authentication`) e baixe o certificado CA na página *Overview*. O usuário do servidor precisa poder assinar `cardiosense/v1/devices/+/ecg` e publicar em `cardiosense/v1/devices/+/classification`.
 2. Copie `CardioSense_MQTT/config.h.example` para `CardioSense_MQTT/config.h` e preencha Wi-Fi (rede de 2,4 GHz), host, usuário, senha e CA.
-3. Grave `CardioSense_MQTT.ino`. No Monitor Serial (115200) aparecem as etapas `[WiFi]`, `[NTP]`, `[MQTT]`, `[ECG]` e `[LED]`; em caso de falha, o código do erro MQTT indica a causa (−2 rede/TLS, 4 usuário ou senha, 5 sem permissão).
+   Em redes com login (WPA2-Enterprise, como a da PUC Minas), defina também `WIFI_EAP_IDENTITY`; `WIFI_PASSWORD` passa a ser a senha dessa identidade. Redes de universidade podem bloquear a porta 8883.
+3. Grave `CardioSense_MQTT.ino`. Ao ligar, os LEDs verde e vermelho piscam 1 s cada (teste da ligação). No Monitor Serial (115200) aparecem as etapas `[WiFi]`, `[NTP]`, `[MQTT]`, `[ECG]` e `[LED]` (inclusive o motivo quando um comando de LED é ignorado); em caso de falha, o código do erro MQTT indica a causa (−2 rede/TLS, 4 usuário ou senha, 5 sem permissão).
 
 ## Servidor e painel
 

@@ -2,6 +2,9 @@
 
 #define WIFI_SSID "SUA_REDE_WIFI"
 #define WIFI_PASSWORD "SUA_SENHA_WIFI"
+// Rede com login (WPA2-Enterprise, ex.: PUC Minas): descomente e informe sua identidade (matrícula).
+// WIFI_PASSWORD passa a ser a senha dessa identidade.
+// #define WIFI_EAP_IDENTITY "SUA_IDENTIDADE"
 
 #define DEVICE_ID "cardiosense-esp32-01"
 

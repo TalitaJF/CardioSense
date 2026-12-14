@@ -788,12 +788,20 @@ if (!mockMode) {
     mqttClient.subscribe(mqttTopic, { qos: 0 }, (error) => {
       if (error) console.error('Falha ao assinar MQTT:', error.message);
     });
+    if (LED_COMMANDS_ENABLED) mqttClient.subscribe('cardiosense/v1/devices/+/classification', { qos: 0 }, (error, concedidas) => {
+      if (error || concedidas?.some((c) => c.qos === 128)) console.error('Sem permissão para assinar o tópico dos LEDs no broker.');
+    });
   });
   mqttClient.on('reconnect', () => { state.mqttConnected = false; });
   mqttClient.on('close', () => { state.mqttConnected = false; });
   // Erros de rede podem vir agrupados (AggregateError) e sem mensagem: mostra os códigos.
   mqttClient.on('error', (error) => console.error('Erro MQTT:', error.message || [error.code, ...(error.errors || []).map((e) => `${e.code || ''} ${e.address || ''}:${e.port || ''}`.trim())].filter(Boolean).join(' | ') || String(error)));
-  mqttClient.on('message', (_topic, buffer) => {
+  mqttClient.on('message', (topic, buffer) => {
+    // Diagnóstico: o servidor também assina o tópico dos LEDs; receber de volta confirma que o broker aceitou a publicação.
+    if (topic.endsWith('/classification')) {
+      console.log(`Broker confirmou o comando de LED em ${topic}: ${buffer.toString('utf8').split(':')[0]}`);
+      return;
+    }
     try { processPacket(JSON.parse(buffer.toString('utf8'))); }
     catch { state.invalidPackets += 1; }
   });

@@ -1,17 +1,19 @@
 import 'dotenv/config';
 import http from 'node:http';
+import https from 'node:https';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { spawn, spawnSync, execFile } from 'node:child_process';
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, statSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import mqtt from 'mqtt';
 import { WebSocketServer, WebSocket } from 'ws';
 import { InfluxDB, Point } from '@influxdata/influxdb-client';
 import { installProfiles } from './profiles.js';
+import { REDE, ehLoopback, hostAceito, origemConfiavel } from './acesso.js';
 
 const mockMode = process.env.MOCK_MODE === 'true';
 const required = mockMode ? [] : ['MQTT_HOST', 'MQTT_USER', 'MQTT_PASSWORD'];
@@ -32,13 +34,30 @@ const LED_COMMANDS_ENABLED = process.env.LED_COMMANDS_ENABLED === 'true';
 
 const app = express();
 app.use(express.json({ limit: '6mb' }));
-installProfiles(app);
+if (REDE && !process.env.DATABASE_URL) throw new Error('NETWORK_ACCESS=true exige DATABASE_URL: o acesso pela rede precisa de contas com login.');
+// Pela rede, toda a API exige host aceito, HTTPS e login (exceto entrar na conta).
+app.use('/api', async (request, response, next) => {
+  if (ehLoopback(request) || mockMode && !REDE) return next();
+  if (!hostAceito(request)) return response.status(403).json({ error: 'Acesso pela rede desativado. Use o computador servidor ou ative NETWORK_ACCESS com HTTPS.' });
+  if (request.method === 'POST' && ['/profiles/login', '/profiles/register'].includes(request.path)) return next();
+  try { if (await sessaoDe(request)) return next(); } catch {}
+  response.status(401).json({ error: 'Entre na sua conta.' });
+});
+const { sessaoDe } = installProfiles(app);
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
 // A chave fica exclusivamente no servidor. Sem autenticação de usuários, o chat
 // fica restrito ao próprio computador para não expor a chave ou gerar custos na rede.
 function isLocalRequest(request) {
   return ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress);
+}
+
+// Rotas de uso (chat, análise de arquivo): computador servidor ou, pela rede, HTTPS com login
+// (o login é conferido no middleware de /api) e Origin igual à da página.
+function recusarSeNaoConfiavel(request, response, json = false) {
+  if (!origemConfiavel(request)) { response.status(403).json({ error: 'Origem não autorizada.' }); return true; }
+  if (json && !request.is('application/json')) { response.status(415).json({ error: 'Envie JSON.' }); return true; }
+  return false;
 }
 
 // Pedidos sensíveis só valem do próprio computador, com Host local (contra DNS rebinding)
@@ -222,13 +241,13 @@ function ajudaDe(id, p) {
   if (!modelosDe(id, p).length) return 'Informe ao menos um modelo permitido. Use "Consultar modelos" para ver os nomes que a sua chave pode usar.';
   return '';
 }
-function estadoProvedor(id, p, local) {
+function estadoProvedor(id, p, local, usoPermitido = local) {
   const models = modelosDe(id, p);
   const situacao = Object.fromEntries(models.map((m) => [m, id === 'claudecli' ? 'apelido do CLI' : id === 'codex' && m === 'padrao' ? 'padrão do CLI' : p.verificados ? (p.verificados.includes(m) ? 'confirmado' : 'não encontrado') : 'não verificado']));
   return {
     id, label: p.label, description: p.descricao, destination: p.destino, images: p.imagens,
-    configured: configurado(id, p), available: local && configurado(id, p),
-    help: !local ? 'Disponível apenas no computador que executa o servidor. Abra o CardioSense por http://localhost nesse computador.' : ajudaDe(id, p),
+    configured: configurado(id, p), available: usoPermitido && configurado(id, p),
+    help: !usoPermitido ? 'Disponível apenas no computador que executa o servidor. Abra o CardioSense por http://localhost nesse computador.' : !local && !configurado(id, p) ? `${ajudaDe(id, p)} Faça isso no computador que executa o CardioSense.` : ajudaDe(id, p),
     models, model_status: situacao, verified_at: p.verificadoEm,
     host: p.host || null,
     key_source: ehCli(id) ? null : p.uiKey ? 'interface' : p.envKey ? 'servidor' : null,
@@ -252,11 +271,12 @@ let aiBusy = false;
 
 app.get('/api/ai/status', async (request, response) => {
   const local = isLocalRequest(request);
+  const usoPermitido = local || REDE;
   if (local && Date.now() - claudeCli.conferidoEm > (claudeCli.logado ? 300000 : 5000)) await conferirClaudeCli();
   if (local && !codexFound && Date.now() - codexConferidoEm > 15000) { codexConferidoEm = Date.now(); codexExecutable = localizarCodex(); codexFound = responde(codexExecutable); }
   response.json({
     local_only: true, ui_config: configuracaoPelaInterface, ui_config_reason: configuracaoPelaInterface ? '' : motivoConfigDesativada, pdf_available: pdfDisponivel,
-    providers: Object.entries(aiProviders).map(([id, p]) => estadoProvedor(id, p, local)),
+    providers: Object.entries(aiProviders).map(([id, p]) => estadoProvedor(id, p, local, usoPermitido)),
   });
 });
 
@@ -437,7 +457,7 @@ app.post('/api/ai/login', (request, response) => {
 });
 
 app.post('/api/ai/chat', async (request, response) => {
-  if (recusarSeNaoLocal(request, response, true)) return;
+  if (recusarSeNaoConfiavel(request, response, true)) return;
   const providerId = Object.hasOwn(aiProviders, request.body?.provider) ? request.body.provider : 'codex';
   const provider = aiProviders[providerId];
   if (!configurado(providerId, provider)) return response.status(503).json({ error: `${provider.label} indisponível. ${ajudaDe(providerId, provider)}` });
@@ -484,9 +504,7 @@ app.post('/api/ai/chat', async (request, response) => {
 
 // Avalia uma janela pública selecionada na página, sem enviá-la ao sensor ou banco.
 app.post('/api/classify-series', async (request, response) => {
-  if (!isLocalRequest(request)) return response.status(403).json({ error: 'Disponível apenas no computador servidor.' });
-  const host = request.get('host') || '';
-  if (!/^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(host) || request.get('origin') !== `${request.protocol}://${host}`) return response.status(403).json({ error: 'Origem não autorizada.' });
+  if (recusarSeNaoConfiavel(request, response)) return;
   const samples = request.body?.samples;
   if (!Array.isArray(samples) || samples.length !== 500 || samples.some(v => !Number.isFinite(v) || Math.abs(v) > 50)) return response.status(400).json({ error: 'Amostra inválida.' });
   try {
@@ -516,9 +534,7 @@ function enviarLedArquivo(label) {
 
 // Aceita somente um par .hea/.dat local; o cabeçalho não pode referenciar outros caminhos.
 app.post('/api/series/wfdb', async (request, response) => {
-  if (!isLocalRequest(request)) return response.status(403).json({error:'Disponível apenas no computador servidor.'});
-  const host = request.get('host') || '';
-  if (!/^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(host) || request.get('origin') !== `${request.protocol}://${host}`) return response.status(403).json({error:'Origem não autorizada.'});
+  if (recusarSeNaoConfiavel(request, response)) return;
   const {header, data, name} = request.body || {};
   if (typeof name !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(name) || typeof header !== 'string' || header.length > 30000 || typeof data !== 'string' || data.length > 4200000) return response.status(400).json({error:'Selecione um par .hea e .dat válido de até 3 MB.'});
   const lines = header.split(/\r?\n/).map(x=>x.trim()).filter(x=>x && !x.startsWith('#'));
@@ -539,19 +555,36 @@ app.post('/api/series/wfdb', async (request, response) => {
 });
 
 const server = http.createServer(app);
+// HTTPS para o celular (NETWORK_ACCESS=true): certificado próprio em backend/certs (scripts/gerar-certificado.mjs).
+let servidorHttps = null;
+if (REDE) {
+  const pasta = path.join(__dirname, '..', 'certs');
+  const chave = process.env.HTTPS_KEY || path.join(pasta, 'cardiosense.key');
+  const certificado = process.env.HTTPS_CERT || path.join(pasta, 'cardiosense.crt');
+  if (!existsSync(chave) || !existsSync(certificado)) throw new Error('Certificado HTTPS ausente. Rode: node scripts/gerar-certificado.mjs');
+  const cert = readFileSync(certificado);
+  servidorHttps = https.createServer({ key: readFileSync(chave), cert }, app);
+  servidorHttps.impressao = new crypto.X509Certificate(cert).fingerprint256;
+}
 const wss = new WebSocketServer({
-  server,
+  noServer: true,
   path: '/live',
+  // Mesma origem; pela rede, também HTTPS, host privado e login válido.
   verifyClient(info, done) {
     const request = info.req;
     const host = request.headers.host || '';
-    const localHost = /^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(host);
     const scheme = request.socket.encrypted ? 'https' : 'http';
     const sameOrigin = request.headers.origin === `${scheme}://${host}`;
-    const allowed = sameOrigin && (mockMode || (localHost && isLocalRequest(request)));
-    done(allowed, allowed ? 200 : 403, allowed ? 'OK' : 'Forbidden');
+    if (!sameOrigin) return done(false, 403, 'Forbidden');
+    if (mockMode && !REDE) return done(true);
+    if (ehLoopback(request) && hostAceito(request)) return done(true);
+    if (!hostAceito(request)) return done(false, 403, 'Forbidden');
+    sessaoDe(request).then((ok) => done(Boolean(ok), ok ? 200 : 401, ok ? 'OK' : 'Unauthorized'), () => done(false, 503, 'Unavailable'));
   },
 });
+for (const s of [server, servidorHttps].filter(Boolean)) {
+  s.on('upgrade', (request, socket, head) => wss.handleUpgrade(request, socket, head, (ws) => wss.emit('connection', ws, request)));
+}
 
 const state = {
   mqttConnected: false,
@@ -640,9 +673,14 @@ function persistClassification(deviceId, classification) {
     .tag('model', classification.model)
     .intField('class_id', classification.class_id)
     .floatField('confidence', classification.confidence)
-    .floatField('distance_normal', classification.nearest_distances.normal)
-    .floatField('distance_abnormal', classification.nearest_distances.abnormal)
     .timestamp(new Date());
+  // O modelo atual devolve prob_anormal; o DTW antigo devolvia nearest_distances.
+  if (Number.isFinite(classification.prob_anormal)) point.floatField('prob_anormal', classification.prob_anormal);
+  if (Number.isFinite(classification.prob_anormal_media)) point.floatField('prob_anormal_media', classification.prob_anormal_media);
+  if (classification.nearest_distances) {
+    point.floatField('distance_normal', classification.nearest_distances.normal);
+    point.floatField('distance_abnormal', classification.nearest_distances.abnormal);
+  }
   writeApi.writePoint(point);
 }
 
@@ -848,15 +886,24 @@ app.get('/api/config', (_request, response) => {
 });
 
 // Sem autenticação de rede, proteger por padrão medições e perfis no próprio computador.
-const bindHost = process.env.BIND_HOST || (mockMode ? '0.0.0.0' : '127.0.0.1');
+const bindHost = process.env.BIND_HOST || (mockMode && !REDE ? '0.0.0.0' : '127.0.0.1');
 server.listen(port, bindHost, () => {
   console.log(`CardioSense Web: http://localhost:${port}`);
 });
+if (servidorHttps) {
+  const portaHttps = Number(process.env.HTTPS_PORT || 3443);
+  servidorHttps.listen(portaHttps, '0.0.0.0', () => {
+    const ips = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i.address);
+    console.log(`Acesso pelo celular (mesma rede, HTTPS, com login): ${ips.map((ip) => `https://${ip}:${portaHttps}`).join('  ')}`);
+    console.log(`Impressão digital do certificado (confira no celular): ${servidorHttps.impressao}`);
+  });
+}
 
 async function shutdown() {
   if (mockTimer) clearInterval(mockTimer);
   if (mqttClient) mqttClient.end(true);
   if (writeApi) await writeApi.close();
+  servidorHttps?.close();
   server.close(() => process.exit(0));
 }
 

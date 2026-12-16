@@ -1,0 +1,42 @@
+CARDIOSENSE IOT — LISTAGEM DOS PROGRAMAS
+Aluna: Talita Justo Fernandes · Internet das Coisas II
+Repositório: https://github.com/TalitaJF/CardioSense
+
+Listagem_dos_Programas.pdf   Todo o código-fonte, com índice e linhas numeradas.
+
+01_Firmware_ESP32
+  CardioSense_MQTT/CardioSense_MQTT.ino   Firmware final: AD8232 a 250 Hz, Wi-Fi, MQTT/TLS e LEDs.
+  CardioSense_MQTT/config.h.example       Modelo de configuração. Copie para config.h e preencha
+                                          Wi-Fi, broker, usuário, senha e certificado (CA).
+  CardioSense_AD8232_Test/                Teste simples do sensor pelo Monitor/Plotter Serial.
+
+02_Backend_NodeJS
+  src/server.js       Servidor: MQTT, WebSocket, classificação ao vivo, LEDs, InfluxDB, rotas da API.
+  src/profiles.js     Contas, sessões e histórico (PostgreSQL).
+  src/acesso.js       Regras de acesso (painel só no próprio computador).
+  scripts/            Utilitários (teste de publicação MQTT, leitura WFDB, conferência do InfluxDB).
+  .env.example        Modelo das variáveis. Copie para .env e preencha.
+
+03_Frontend_Web       Painel web: index.html, app.js (Canvas, filtros, telas) e styles.css.
+                      No projeto ficam em backend/public/.
+
+04_Classificador_Python
+  classifier_service.py     Serviço HTTP do classificador (porta 8010).
+  atributos_model.py        Modelo final: 13 atributos + regressão logística.
+  treinar_atributos.py      Treino do modelo final.
+  prepare_mitbih.py         Preparação da base MIT-BIH (janelas de 2 s, 360 → 250 Hz).
+  dtw_model.py              Primeira versão (DTW + k-NN), mantida para comparação.
+  avaliacao/                Scripts da avaliação com o gabarito.
+  model/                    Modelo treinado e métricas.
+
+05_Testes             Suíte automatizada (executar.ps1) e dados de exemplo.
+06_Execucao_e_Deploy  INICIAR_SENSOR.bat (modo real), INICIAR_DEMONSTRACAO.bat (modo simulado),
+                      compose.yaml e render.yaml.
+
+COMO EXECUTAR (resumo)
+1. Grave o firmware no ESP32 pelo Arduino IDE (placa "ESP32 Dev Module"), com o config.h preenchido.
+2. Instale as dependências: npm install (back end) e pip install -r requirements.txt (classificador).
+3. Preencha o .env do back end (broker MQTT, PostgreSQL, InfluxDB) e rode INICIAR_SENSOR.bat.
+4. Abra http://localhost:3000.
+
+Nenhuma senha, chave ou endereço real está nesta pasta.

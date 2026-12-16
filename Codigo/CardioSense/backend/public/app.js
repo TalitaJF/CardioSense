@@ -1246,7 +1246,8 @@ async function iniciarBase(valoresSelecionados = null, nome = '', totalSegundos 
     for (let tentativa = 0; tentativa < 3; tentativa++) {
       try {
         const response = await fetch('/api/classify-series',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({samples:valores}),signal:AbortSignal.timeout(15000)});
-        if (response.status === 403) throw Object.assign(new Error('A análise de arquivos funciona apenas no computador que executa o servidor.'), { definitivo: true });
+        if (response.status === 401) throw Object.assign(new Error('Entre na sua conta para analisar arquivos por este aparelho.'), { definitivo: true });
+        if (response.status === 403) throw Object.assign(new Error('A análise de arquivos não está liberada por este endereço.'), { definitivo: true });
         if (!response.ok) throw new Error('Classificador indisponível');
         resultado = await response.json();
         break;

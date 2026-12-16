@@ -157,13 +157,13 @@ void connectMqtt() {
     }
   }
 }
-//mostra amplitude do dado 
+//mostra amplitude do dado
 float gaussian(float x, float center, float width, float amplitude) {
   const float z = (x - center) / width;
   return amplitude * expf(-0.5f * z * z);
 }
 
-//mostra o traçado 
+//mostra o traçado
 uint16_t syntheticEcgSample() {
   // Onda P-QRS-T didatica a 60 bpm. Nao representa um sinal clinico.
   const float phase = fmodf(millis() / 1000.0f, 1.0f);

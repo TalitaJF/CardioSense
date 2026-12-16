@@ -1,30 +1,17 @@
-# Hardware do Projeto
+# Hardware
 
-Mantenha neste diretório os artefatos relacionados ao hardware do projeto: circuitos, placas, componentes e estrutura física.
+O protótipo usa um ESP32 DevKit, o módulo AD8232 e dois LEDs indicadores. O [diagrama elétrico em PDF](Diagramas/Diagrama_Eletrico_CardioSense.pdf) e o [arquivo SVG](Diagramas/diagrama_eletrico.svg) apresentam as ligações.
 
-Se o projeto não envolver hardware, apague esta pasta do repositório.
+| Componente | Quantidade |
+| --- | ---: |
+| ESP32 DevKit | 1 |
+| Módulo AD8232 com cabo e eletrodos | 1 conjunto |
+| LED verde | 1 |
+| LED vermelho | 1 |
+| Resistor de 330 Ω | 2 |
+| Protoboard e fios de ligação | Conforme a montagem |
+| Alimentação USB por bateria | 1 |
 
-## Estrutura sugerida
+A saída do AD8232 liga ao GPIO36 (VP); LO+ e LO− ligam aos GPIOs 25 e 26. Os LEDs utilizam os GPIOs 12 e 14, com resistores em série. Confira o diagrama e os pinos da placa utilizada.
 
-* **`/esquematicos`** — Esquemáticos de circuito (KiCad, Eagle, Fritzing, Proteus etc.), com exportação em PDF para consulta.
-* **`/pcb`** — Projeto da placa de circuito impresso, incluindo arquivos Gerber, quando houver.
-* **`/bom`** — Lista de materiais (BOM) com quantidades, fornecedores e custos.
-* **`/datasheets`** — Datasheets e especificações dos componentes principais.
-* **`/mecanica`** — Caixa, suporte, modelos 3D e desenhos mecânicos.
-* **`/fotos`** — Fotos da montagem e do protótipo (as fotos de divulgação ficam em `/Divulgacao`).
-
-Use apenas as subpastas necessárias e crie outras conforme o projeto.
-
-## O que descrever neste README
-
-* Arquitetura do hardware e diagrama de blocos.
-* Principais componentes (microcontroladores, sensores, atuadores, módulos de comunicação) e justificativa de escolha.
-* Alimentação, consumo, tensões e correntes de operação.
-* Instruções para montar e reproduzir o circuito.
-* Custo total estimado.
-
-## Orientações
-
-* Versione o projeto de EDA (arquivos-fonte), mas não os backups e caches das ferramentas (o `.gitignore` do repositório já trata os mais comuns).
-* Exporte esquemáticos e PCBs em PDF ou imagem, para visualização direta no GitHub.
-* Respeite as licenças de bibliotecas, símbolos e footprints de terceiros.
+O circuito é experimental e não possui isolamento médico comprovado. Para testes do sinal, utilize um simulador de ECG.

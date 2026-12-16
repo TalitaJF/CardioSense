@@ -1,22 +1,21 @@
-// Perfis de desenvolvimento: API restrita ao próprio computador e a uma sessão autenticada.
+// Perfis: API restrita ao próprio computador ou, com NETWORK_ACCESS=true, a HTTPS na rede privada.
 import crypto from 'node:crypto';
+import { ehLoopback, origemConfiavel, viaHttps } from './acesso.js';
 import { promisify } from 'node:util';
 import pg from 'pg';
 
 const scrypt = promisify(crypto.scrypt);
-const validOrigin = (req) => {
-  const host = req.get('host') || '';
-  return /^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(host) && req.get('origin') === `${req.protocol}://${host}`;
-};
-const loopback = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
 const digest = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const cookie = (req) => (req.headers.cookie || '').split(';').map((s) => s.trim()).find((s) => s.startsWith('cs_session='))?.slice(11) || '';
 const err = (res, code, message) => res.status(code).json({ error: message });
 // Limite local de tentativas: não substitui segurança de uma implantação pública.
 const loginFailures = new Map();
+// Cookie de sessão: com HTTPS, também Secure (não trafega sem criptografia).
+const cookieSessao = (req, valor, maxAge) => `cs_session=${valor}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${viaHttps(req) ? '; Secure' : ''}`;
 
+// Retorna { sessaoDe(req) } para o servidor conferir o login em rotas e no WebSocket.
 export function installProfiles(app) {
-  if (!process.env.DATABASE_URL) return;
+  if (!process.env.DATABASE_URL) return { sessaoDe: async () => null };
   const db = new pg.Pool({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 });
   db.on('error', () => console.error('Conexão PostgreSQL interrompida.'));
   const ready = db.query(`
@@ -41,12 +40,19 @@ export function installProfiles(app) {
     -- Cada análise usa só uma janela de 2 s; a duração total do arquivo é guardada para deixar isso claro.
     ALTER TABLE cs_ecg_history ADD COLUMN IF NOT EXISTS window_seconds REAL NOT NULL DEFAULT 2;
     ALTER TABLE cs_ecg_history ADD COLUMN IF NOT EXISTS total_seconds REAL;
-  `).catch(() => { console.error('Não foi possível preparar as tabelas do PostgreSQL.'); return false; });
+  `).catch((e) => { console.error(`Não foi possível preparar as tabelas do PostgreSQL (${e.code || e.name}).`); return false; });
   const restricted = async (req, res, next) => {
-    if (!loopback(req)) return err(res, 403, 'Cadastro disponível apenas no computador servidor.');
-    if (!validOrigin(req)) return err(res, 403, 'Origem não autorizada.');
+    if (!origemConfiavel(req)) return err(res, 403, ehLoopback(req) ? 'Origem não autorizada.' : 'Acesso pela rede desativado ou sem HTTPS.');
     if ((await ready) === false) return err(res, 503, 'Banco de perfis indisponível.');
     next();
+  };
+  // Criar contas só no computador servidor: quem está só na mesma rede não consegue se cadastrar.
+  const soNoComputador = (req, res, next) => ehLoopback(req) ? next() : err(res, 403, 'Crie a conta no computador que executa o CardioSense. Depois entre aqui com ela.');
+  const sessaoDe = async (req) => {
+    const value = cookie(req);
+    if (!/^[a-f0-9]{64}$/.test(value) || (await ready) === false) return null;
+    const result = await db.query('SELECT p.id FROM cs_login_sessions s JOIN cs_profiles p ON p.id=s.profile_id WHERE s.token_hash=$1 AND s.expires_at>now()', [digest(value)]);
+    return result.rows[0] || null;
   };
   const authenticate = async (req, res, next) => {
     try {
@@ -65,7 +71,7 @@ export function installProfiles(app) {
     next();
   };
   // Só aceite nomes curtos e dados limitados para evitar arquivos e cargas excessivas.
-  app.post('/api/profiles/register', restricted, async (req, res) => {
+  app.post('/api/profiles/register', soNoComputador, restricted, async (req, res) => {
     const { username, password, name, age, sex, history } = req.body || {};
     if (typeof username !== 'string' || !/^[a-zA-Z0-9_.-]{3,40}$/.test(username) || typeof password !== 'string' || password.length < 10 || password.length > 128 || typeof name !== 'string' || !name.trim() || name.length > 80 || (age && (!Number.isInteger(Number(age)) || Number(age)<1 || Number(age)>120)) || (sex && !['Feminino','Masculino','Outro','Prefiro não informar'].includes(sex)) || (history && (typeof history !== 'string' || history.length > 2000))) return err(res, 400, 'Confira os campos: usuário sem espaços e senha com 10 a 128 caracteres.');
     try {
@@ -90,13 +96,13 @@ export function installProfiles(app) {
       loginFailures.delete(key);
       const token = crypto.randomBytes(32).toString('hex');
       await db.query("INSERT INTO cs_login_sessions(token_hash,profile_id,expires_at) VALUES($1,$2,now()+interval '12 hours')", [digest(token),profile.id]);
-      res.setHeader('Set-Cookie', `cs_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`);
+      res.setHeader('Set-Cookie', cookieSessao(req, token, 43200));
       res.json({ id: profile.id, name: profile.display_name });
     } catch { err(res, 503, 'Não foi possível entrar.'); }
   });
   app.post('/api/profiles/me', restricted, authenticate, (req, res) => res.json({ id:req.profile.id, name:req.profile.display_name, age:req.profile.age, sex:req.profile.sex, history:req.profile.medical_history }));
   app.post('/api/profiles/logout', restricted, authenticate, mesmaConta, async (req, res) => {
-    try { await db.query('DELETE FROM cs_login_sessions WHERE token_hash=$1',[digest(cookie(req))]); res.setHeader('Set-Cookie','cs_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'); res.json({ok:true}); }
+    try { await db.query('DELETE FROM cs_login_sessions WHERE token_hash=$1',[digest(cookie(req))]); res.setHeader('Set-Cookie', cookieSessao(req, '', 0)); res.json({ok:true}); }
     catch { err(res,503,'Não foi possível sair.'); }
   });
   app.post('/api/profiles/sessions', restricted, authenticate, mesmaConta, async (req,res) => {
@@ -141,4 +147,5 @@ export function installProfiles(app) {
     try { const r=await db.query('DELETE FROM cs_ecg_history WHERE id=$1 AND profile_id=$2',[id,req.profile.id]); if (!r.rowCount) return err(res,404,'Registro não encontrado.'); res.json({ok:true}); }
     catch { err(res,503,'Não foi possível excluir o registro.'); }
   });
+  return { sessaoDe };
 }

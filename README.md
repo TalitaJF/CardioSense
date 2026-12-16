@@ -1,73 +1,70 @@
-# CardioSense - Monitor de ECG IoT com ESP32, AD8232 e classificação experimental
+# CardioSense IoT
 
-CardioSense é um protótipo acadêmico de eletrocardiograma (ECG) de uma derivação. Um ESP32 lê o sensor AD8232 e envia o sinal pela internet (MQTT com TLS) a um servidor, que mostra o traçado em tempo real, classifica trechos do sinal como **Normal** ou **Anormal** e acende um LED no dispositivo.
+Protótipo acadêmico de monitoramento de sinais de ECG com **ESP32**, **AD8232**, comunicação MQTT e uma interface web. O sistema recebe trechos do sinal, apresenta o traçado e permite experimentar sua classificação com modelos treinados a partir da base MIT-BIH.
 
-> **Aviso:** o CardioSense não é um equipamento médico e não faz diagnóstico. A classificação é experimental e não foi validada com o AD8232.
+> O CardioSense é um protótipo experimental, não um dispositivo médico. Seus resultados não foram validados clinicamente e não devem orientar diagnóstico ou decisões de saúde.
 
-## Informações gerais
+**Autora:** Talita Justo Fernandes
+**Disciplina:** Internet das Coisas II
 
-* **Disciplina:** [preencher]
-* **Ano/Semestre:** [preencher]
+## Como funciona
 
-## Alunos integrantes da equipe
-
-* [preencher]
-
-## Professores responsáveis
-
-* [preencher]
-
-## Resumo
-
-O projeto investiga como um monitor de ECG de baixo custo pode ser integrado à Internet das Coisas. O ESP32 amostra o AD8232 a 250 Hz e publica pacotes de 200 ms num broker MQTT em nuvem (EMQX Cloud). Um servidor Node.js recebe os pacotes, exibe o traçado num painel web, classifica janelas de 2 s com um modelo treinado na base pública MIT-BIH e devolve o resultado ao dispositivo, que acende um LED verde (normal) ou vermelho (anormal). O painel também analisa arquivos de ECG, guarda um histórico por conta e oferece um assistente de IA que orienta a pessoa sem fazer diagnóstico.
-
-## Problema
-
-Exames de ECG exigem equipamento e profissionais especializados, o que dificulta o acompanhamento contínuo e o ensino prático do tema. Sensores baratos como o AD8232 permitem experimentar a captura do sinal, mas não resolvem sozinhos a transmissão segura, a visualização remota e a interpretação dos dados.
-
-## Solução proposta
-
-Um sistema que combina hardware e software:
-
-* **Dispositivo:** ESP32 + AD8232 + dois LEDs, com firmware em C++ (Arduino).
-* **Comunicação:** MQTT com TLS e validação de certificado, por um broker em nuvem.
-* **Servidor e painel web:** traçado em tempo real, análise de arquivos (CSV, TXT, PhysioNet `.hea/.dat`), histórico por conta e assistente de IA.
-* **Classificador:** atributos de ritmo e forma do batimento com regressão logística, treinado na MIT-BIH. No conjunto de teste, acertou 89,5% (95% dos anormais e 84% dos normais), contra 78% do método anterior (KNN-DTW).
-
-## Arquitetura da solução
-
-```
-AD8232 ──► ESP32 ──MQTT/TLS──► EMQX Cloud ──► Servidor Node.js ──WebSocket──► Painel web
-                                                  │
-   LED verde/vermelho ◄── resultado ──────────────┤
-                                                  ▼
-                                    Classificador Python · PostgreSQL · Assistente de IA
+```text
+AD8232 → ESP32 → MQTT/TLS → broker → backend Node.js → WebSocket → painel web
+                                      │
+                                      ├─ classificador Python
+                                      ├─ histórico e perfis no PostgreSQL
+                                      └─ InfluxDB para séries temporais, quando configurado
 ```
 
-Detalhes em [`Codigo/CardioSense/README.md`](Codigo/CardioSense/README.md) e [`Codigo/CardioSense/docs/ARQUITETURA_MQTT.md`](Codigo/CardioSense/docs/ARQUITETURA_MQTT.md).
+O ESP32 coleta amostras a 250 Hz e as reúne em pacotes de 50 pontos, correspondentes a 0,2 segundo. O backend encaminha os dados à interface e pode agrupar a escrita no InfluxDB em lotes. O painel usa HTML, CSS, JavaScript e Canvas para desenhar o sinal.
 
-## Tecnologias utilizadas
-
-* **Hardware:** ESP32 DevKit, módulo AD8232, eletrodos descartáveis, LEDs.
-* **Linguagens:** C++ (Arduino), JavaScript (Node.js e navegador), Python.
-* **Frameworks/Bibliotecas:** PubSubClient, Express, ws, mqtt.js, pg, NumPy, SciPy, Numba, WFDB.
-* **Serviços:** EMQX Cloud (MQTT), PostgreSQL, InfluxDB Cloud (opcional), provedores de IA (Claude, Codex, OpenAI).
-* **Ferramentas:** Arduino IDE, VS Code, Docker, Git.
-
-## Instruções de utilização
-
-Resumo (passo a passo completo em [`Codigo/CardioSense/README.md`](Codigo/CardioSense/README.md)):
-
-1. **Montagem:** AD8232 no 3V3 e GND do ESP32, saída no GPIO36, LO+ no GPIO25, LO− no GPIO26, LED verde no GPIO12 e vermelho no GPIO14.
-2. **Firmware:** copie `CardioSense_MQTT/config.h.example` para `config.h`, preencha Wi-Fi e MQTT e grave `CardioSense_MQTT.ino`.
-3. **Servidor:** em `Codigo/CardioSense/backend`, copie `.env.example` para `.env`, preencha o MQTT e rode `npm install`.
-4. **Execução:** dê dois cliques em `Codigo/CardioSense/INICIAR_SENSOR.bat` e abra <http://localhost:3000>.
-5. **Testes:** `Codigo/CardioSense/testes/executar.ps1`.
+O classificador principal desta versão utiliza **13 atributos do sinal e regressão logística**. A implementação anterior de **DTW com k-NN** permanece no projeto para comparação. A base MIT-BIH original é amostrada a 360 Hz; o pré-processamento do projeto prepara janelas de 2 segundos a 250 Hz. Os resultados são experimentais e dependem do conjunto de teste e da qualidade e derivação do sinal.
 
 ## Estrutura do repositório
 
-* **`/Codigo`** — firmware, servidor, painel web, classificador e testes (`Codigo/CardioSense`).
-* **`/Hardware`** — esquemáticos e lista de materiais.
-* **`/Documentacao`** — contexto, requisitos e documentação técnica.
-* **`/Artefatos`** — atas, diagramas e demais artefatos.
-* **`/Divulgacao`** — apresentações, vídeos e fotos.
+| Pasta | Conteúdo |
+| --- | --- |
+| [Codigo/CardioSense](Codigo/CardioSense/) | Firmware, backend, frontend, classificador e testes |
+| [Hardware](Hardware/) | Diagrama elétrico e informações de montagem |
+| [Documentacao](Documentacao/) | Contexto, requisitos, relatório final e documentação técnica |
+| [Artefatos](Artefatos/) | Metodologia, equipe e demais documentos do projeto |
+| [Divulgacao](Divulgacao/) | Apresentação, fotografias e vídeo |
+
+## Tecnologias
+
+- **Dispositivo:** ESP32, AD8232, firmware C++ no Arduino IDE e PubSubClient.
+- **Comunicação:** MQTT com TLS e WebSocket para atualização da interface.
+- **Servidor:** Node.js, Express, PostgreSQL e cliente InfluxDB.
+- **Interface:** HTML, CSS, JavaScript e Canvas 2D.
+- **Análise:** Python, NumPy, SciPy, WFDB e modelos de classificação.
+- **Ferramentas:** Docker, Git e VS Code.
+
+## Preparação e execução
+
+Os arquivos executáveis estão em [Codigo/CardioSense](Codigo/CardioSense/). Consulte o [guia completo](Codigo/CardioSense/README.md) antes de configurar hardware, serviços e acesso ao painel.
+
+1. Instale o Arduino IDE com suporte ao ESP32, Node.js, Python e Docker.
+2. Copie `CardioSense_MQTT/config.h.example` para `CardioSense_MQTT/config.h` e configure os dados do dispositivo e do broker localmente.
+3. Copie `backend/.env.example` para `backend/.env` e configure os serviços que desejar usar.
+4. Instale as dependências do backend com `npm install` dentro de `backend` e as do classificador com `pip install -r requirements.txt` dentro de `ml`.
+5. Use `INICIAR_DEMONSTRACAO.bat` para a demonstração ou `INICIAR_SENSOR.bat` para o dispositivo. A URL e as portas dependem da configuração; consulte o guia do projeto.
+
+Não publique arquivos `.env`, `config.h`, tokens, senhas ou certificados privados. Os arquivos terminados em `.example` são modelos para configuração local.
+
+## Testes e base de dados
+
+Os testes automatizados estão em [Codigo/CardioSense/testes](Codigo/CardioSense/testes/). O roteiro `executar.ps1` usa serviços de teste e requer Docker. O projeto utiliza trechos da [MIT-BIH Arrhythmia Database](https://physionet.org/content/mitdb/1.0.0/); as anotações de referência descrevem batimentos e não substituem uma avaliação clínica.
+
+## Material do projeto
+
+- [Relatório final](Documentacao/Relatorio/Relatorio_Final_CardioSense_IoT.pdf)
+- [Diagramas de hardware](Hardware/Diagramas/)
+- [Apresentação, fotos e vídeo](Divulgacao/)
+- [Metodologia ágil e equipe](Artefatos/)
+
+O vídeo é armazenado com Git LFS. Para baixar o arquivo completo ao clonar o repositório, instale o Git LFS e execute `git lfs pull`.
+
+## Licença e citação
+
+Consulte [LICENSE](LICENSE) e [CITATION.cff](CITATION.cff).

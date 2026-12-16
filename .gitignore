@@ -1,0 +1,10 @@
+**/.env
+**/.env.*
+!**/.env.example
+**/config.h
+**/node_modules/
+**/__pycache__/
+**/.venv/
+**/*.pyc
+**/*.pem
+**/*.key

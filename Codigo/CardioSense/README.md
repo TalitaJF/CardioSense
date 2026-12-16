@@ -2,8 +2,6 @@
 
 Protótipo acadêmico de ECG de uma derivação: ESP32 + AD8232 enviam o sinal por MQTT/TLS a um servidor Node.js, que mostra o traçado em tempo real, classifica trechos de 2 s como **Normal** ou **Anormal** e acende um LED no dispositivo.
 
-> **Não é um equipamento médico.** A classificação é experimental, não foi validada com o AD8232 e não tem valor diagnóstico. Por segurança elétrica, use eletrodos no corpo apenas com o notebook fora da tomada (na bateria) e prefira um simulador de ECG.
-
 ## Sumário
 
 - [Como funciona](#como-funciona)

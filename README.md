@@ -2,8 +2,6 @@
 
 Protótipo acadêmico de monitoramento de sinais de ECG com **ESP32**, **AD8232**, comunicação MQTT e uma interface web. O sistema recebe trechos do sinal, apresenta o traçado e permite experimentar sua classificação com modelos treinados a partir da base MIT-BIH.
 
-> O CardioSense é um protótipo experimental, não um dispositivo médico. Seus resultados não foram validados clinicamente e não devem orientar diagnóstico ou decisões de saúde.
-
 **Autora:** Talita Justo Fernandes
 **Disciplina:** Internet das Coisas II
 
